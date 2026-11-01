@@ -15,7 +15,13 @@ eigenes Fenster und Programmsymbol, kein Konsolenfenster, kein Browser-Tab, kein
   gleiches Format, vorhandene Daten laufen ohne Umzug weiter
 - Exporte und Berichte mit Windows-Speichern-Dialog, Fenstergröße wird gemerkt,
   dunkle Titelleiste im Dunkelmodus, nur eine Instanz je Datenordner
-- Startoptionen: `--data <Ordner>`, `--projekt <Name>`, `--devtools` (Entwicklerwerkzeuge)
+- Symbol im Infobereich (neben der Uhr): Klick öffnet das Fenster, Rechtsklick → Öffnen /
+  Mit Windows starten / Beenden. Schließen (X) blendet das Fenster nur aus, das Programm läuft weiter;
+  wirklich beendet wird es über „Beenden“
+- „Mit Windows starten“ trägt das Programm für den angemeldeten Benutzer in den Autostart ein
+  (Registry `HKCU\…\Run`, keine Administratorrechte) und startet es dann unsichtbar im Infobereich
+- Hell/Dunkel richtet sich beim ersten Start nach Windows, danach nach der eigenen Wahl
+- Startoptionen: `--minimized` (nur im Infobereich starten), `--data <Ordner>`, `--projekt <Name>`, `--devtools`
 
 Aufbau:
 

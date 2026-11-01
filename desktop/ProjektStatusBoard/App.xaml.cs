@@ -6,8 +6,8 @@ using ProjektStatusBoard.Core;
 
 namespace ProjektStatusBoard;
 
-/// <summary>Startoptionen: --data &lt;Ordner&gt; --projekt &lt;Name&gt; --devtools --selftest &lt;Ergebnisdatei&gt;</summary>
-public sealed record AppOptions(string DataDir, string? Project, bool DevTools, string? SelfTestResult)
+/// <summary>Startoptionen: --data &lt;Ordner&gt; --projekt &lt;Name&gt; --minimized --devtools --selftest &lt;Ergebnisdatei&gt;</summary>
+public sealed record AppOptions(string DataDir, string? Project, bool DevTools, string? SelfTestResult, bool StartMinimized)
 {
     public static AppOptions Parse(string[] args)
     {
@@ -17,7 +17,8 @@ public sealed record AppOptions(string DataDir, string? Project, bool DevTools, 
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
         var dataDir = BoardStore.ResolveDataDir(AppContext.BaseDirectory, Arg("--data"));
-        return new AppOptions(dataDir, Arg("--projekt"), args.Contains("--devtools", StringComparer.OrdinalIgnoreCase), Arg("--selftest"));
+        bool Flag(params string[] names) => args.Any(a => names.Contains(a, StringComparer.OrdinalIgnoreCase));
+        return new AppOptions(dataDir, Arg("--projekt"), Flag("--devtools"), Arg("--selftest"), Flag("--minimized", "--minimiert", "/minimized"));
     }
 }
 
@@ -58,11 +59,26 @@ public partial class App : Application
 
         var window = new MainWindow(options);
         MainWindow = window;
-        window.Show();
+        if (options.SelfTestResult is null)
+        {
+            _tray = new TrayIcon(window);
+            window.Tray = _tray;
+        }
+        // Autostart (--minimized): nur das Symbol im Infobereich, das Fenster erst beim Öffnen
+        if (!options.StartMinimized || _tray is null) window.Show();
+    }
+
+    private TrayIcon? _tray;
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        (MainWindow as MainWindow)?.OnSessionEnding();
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
         _instanceMutex?.Dispose();
         base.OnExit(e);
     }

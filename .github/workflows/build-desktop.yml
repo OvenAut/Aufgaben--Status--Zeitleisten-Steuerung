@@ -38,6 +38,26 @@ jobs:
           if (-not $json.ok) { throw 'Selbsttest fehlgeschlagen' }
           Get-ChildItem -Recurse $data | Select-Object FullName, Length
 
+      - name: Unsichtbarer Start (Autostart) und zweiter Start holt das Fenster
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'daten-tray'
+          $exe = 'dist\desktop\Projekt-Status-Board.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--minimized', '--data', $data -PassThru
+          Start-Sleep -Seconds 6
+          $p.Refresh()
+          if ($p.HasExited) { throw "Beim unsichtbaren Start beendet (Exitcode $($p.ExitCode))" }
+          if ($p.MainWindowHandle -ne 0) { throw 'Fenster ist sichtbar – sollte nur im Infobereich laufen' }
+          Write-Host 'OK: läuft unsichtbar im Infobereich'
+          $p2 = Start-Process -FilePath $exe -ArgumentList '--data', $data -PassThru
+          if (-not $p2.WaitForExit(15000)) { throw 'Zweite Instanz hat sich nicht beendet' }
+          Start-Sleep -Seconds 4
+          $p.Refresh()
+          if ($p.HasExited) { throw 'Erste Instanz wurde beendet' }
+          if ($p.MainWindowHandle -eq 0) { throw 'Fenster wurde durch den zweiten Start nicht angezeigt' }
+          Write-Host "OK: zweiter Start zeigt das Fenster ($($p.MainWindowTitle))"
+          Stop-Process -Id $p.Id -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: Projekt-Status-Board-Desktop

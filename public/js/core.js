@@ -6,7 +6,9 @@ const THEME_STORAGE_KEY = 'project_board_theme';
 
 function initTheme() {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-  const isDark = savedTheme !== null ? savedTheme === 'dark' : false;
+  // erster Start: Hell/Dunkel wie in Windows (bzw. im Betriebssystem) eingestellt, danach die eigene Wahl
+  const systemDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const isDark = savedTheme !== null ? savedTheme === 'dark' : systemDark;
   applyTheme(isDark);
 }
 

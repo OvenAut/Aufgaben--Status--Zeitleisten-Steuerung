@@ -6,6 +6,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- nur für das Symbol im Infobereich (NotifyIcon) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>ProjektStatusBoard</RootNamespace>
     <AssemblyName>Projekt-Status-Board</AssemblyName>
@@ -26,6 +28,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BoardCore\BoardCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Windows Forms nur gezielt über den Alias "Forms" nutzen, sonst Namenskonflikte mit WPF (Application, MessageBox …) -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>

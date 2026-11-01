@@ -26,7 +26,12 @@ public partial class MainWindow : Window
     private readonly BoardApi _api;
     private readonly WebAssets _assets = new();
     private bool _closeConfirmed;
+    private bool _exitRequested;   // "Beenden" im Infobereich – sonst versteckt Schließen das Fenster nur
+    private bool _sessionEnding;   // Windows wird abgemeldet/heruntergefahren
     private bool _selfTestStarted;
+
+    /// <summary>Symbol im Infobereich (null im Selbsttest)</summary>
+    internal TrayIcon? Tray { get; set; }
 
     public MainWindow(AppOptions options)
     {
@@ -34,11 +39,45 @@ public partial class MainWindow : Window
         _api = new BoardApi(new BoardStore(options.DataDir));
         InitializeComponent();
         if (options.SelfTestResult is null) WindowPlacement.Restore(this);
+
+        // bis die Oberfläche geladen ist: Hintergrund und Titelleiste wie in Windows eingestellt (kein weißes Aufblitzen)
+        var systemDark = IsWindowsDarkMode();
+        if (systemDark) Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(3, 7, 18));
+        SourceInitialized += (_, _) => WindowPlacement.SetDarkTitleBar(this, systemDark);
+
         Loaded += async (_, _) => await InitWebViewAsync();
+    }
+
+    private static bool IsWindowsDarkMode()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int light && light == 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Wirklich beenden (Menü im Infobereich).</summary>
+    public void RequestExit()
+    {
+        _exitRequested = true;
+        Close();
+    }
+
+    /// <summary>Windows wird abgemeldet oder heruntergefahren – Schließen nicht verhindern.</summary>
+    public void OnSessionEnding()
+    {
+        _sessionEnding = true;
+        _exitRequested = true;
     }
 
     public void BringToFront()
     {
+        if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         Topmost = true;  // kurz nach vorne holen, ohne dauerhaft im Vordergrund zu bleiben
@@ -227,7 +266,16 @@ public partial class MainWindow : Window
 
     protected override async void OnClosing(CancelEventArgs e)
     {
-        if (_closeConfirmed || Web.CoreWebView2 is null)
+        // Schließen (X) blendet nur aus – das Programm läuft im Infobereich weiter
+        if (!_exitRequested && Tray is not null && _options.SelfTestResult is null)
+        {
+            e.Cancel = true;
+            WindowPlacement.Save(this);
+            Hide();
+            Tray.ShowHiddenHintOnce();
+            return;
+        }
+        if (_closeConfirmed || _sessionEnding || Web.CoreWebView2 is null)
         {
             if (_options.SelfTestResult is null) WindowPlacement.Save(this);
             base.OnClosing(e);
