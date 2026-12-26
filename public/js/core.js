@@ -1,14 +1,16 @@
-// Kern: Theme, Workspace, Zustand, Laden/Speichern, Gruppierung, Filter, Badges
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Kern: Theme, Workspace, Zustand, Laden, Gruppierung, Filter, Badges
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 // Theme Management (Light / Dark)
 const THEME_STORAGE_KEY = 'project_board_theme';
+const COLORS_STORAGE_KEY = 'project_board_colors'; // Farbthema, siehe css/themes.css
 
 function initTheme() {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
   // erster Start: Hell/Dunkel wie in Windows (bzw. im Betriebssystem) eingestellt, danach die eigene Wahl
   const systemDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const isDark = savedTheme !== null ? savedTheme === 'dark' : systemDark;
+  setColors(localStorage.getItem(COLORS_STORAGE_KEY) === 'green' ? 'green' : 'blue');
   applyTheme(isDark);
 }
 
@@ -29,12 +31,37 @@ function applyTheme(isDark) {
     if (themeLabel) themeLabel.innerText = 'Dunkelmodus';
   }
 
-  // Desktop-App (WPF/WebView2): Titelleiste an Hell/Dunkel anpassen
-  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', dark: isDark });
+  // Programmfenster bzw. Status- und Navigationsleiste passend zur Oberfläche einfärben
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage({
+      type: 'theme', dark: isDark, page: themeColor('page'), header: themeColor('header'), panel: themeColor('panel'),
+      darkHeader: isDark || html.dataset.colors === 'blue'
+    });
+  }
 
   if (tasks && tasks.length > 0) {
     render();
   }
+}
+
+// Farbe des Themas als #rrggbb
+function themeColor(name) {
+  const rgb = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim().split(/\s+/).slice(0, 3);
+  return '#' + rgb.map(v => Number(v).toString(16).padStart(2, '0')).join('');
+}
+
+function setColors(colors) {
+  document.documentElement.dataset.colors = colors;
+  document.getElementById('colorsToggleLabel').innerText = colors === 'blue' ? 'Farben: Grün' : 'Farben: Blau & Orange';
+}
+
+function toggleColors() {
+  const next = document.documentElement.dataset.colors === 'blue' ? 'green' : 'blue';
+  const isDark = document.documentElement.classList.contains('dark');
+  localStorage.setItem(COLORS_STORAGE_KEY, next);
+  setColors(next);
+  applyTheme(isDark);
+  showToast(next === 'green' ? 'Farben: Grün' : isDark ? 'Farben: Nachtblau & Bernstein' : 'Farben: Blau & Orange');
 }
 
 function toggleTheme() {
@@ -44,8 +71,10 @@ function toggleTheme() {
 }
 
 // Dynamic project workspace & storage key resolution based on pathname
-// Server-Modus: Die App läuft über den lokalen Node-Server (EXE bzw. npm start), Daten liegen in ./daten.
-// Beim Öffnen der HTML-Datei per Doppelklick (file://) wird weiterhin im Browser gespeichert.
+// Server-Modus: Normalfall in der Desktop-App (und im DevHost) – Daten liegen im Ordner daten.
+// Per Doppelklick geöffnet (file://) zeigt die Datei nur noch alte Browser-Daten, z. B. für den Export.
+// Android-App: schlankere Oberfläche (Klasse von bridge.js)
+const IS_MOBILE_APP = document.documentElement.classList.contains('mobile-app');
 const SERVER_MODE = location.protocol === 'http:' || location.protocol === 'https:';
 const DEFAULT_SERVER_PROJECT = 'Hauptprojekt';
 
@@ -80,17 +109,9 @@ function detectProjectWorkspace() {
 const currentWorkspace = detectProjectWorkspace();
 const STORAGE_KEY = currentWorkspace.storageKey;
 
-// Helper dates relative to today
-const now = new Date();
-const toISO = (d) => d.toISOString().split('T')[0];
-const addDays = (days) => {
-  const d = new Date(now);
-  d.setDate(d.getDate() + days);
-  return toISO(d);
-};
-
 // Automation & Engineering Tasks
-const DEFAULT_TASKS = [
+// als Funktion, damit "heute" stimmt, auch wenn das Programm tagelang läuft
+const buildDefaultTasks = () => [
   {
     id: 't-1',
     title: 'Werkstückstatus aus HMI an PLC übertragen',
@@ -206,16 +227,21 @@ const DEFAULT_TASKS = [
 ];
 
 let tasks = [];
-let currentView = 'gantt'; // Starts directly in Gantt 2D view
+let currentView = 'gantt'; // am Handy beginnt es mit der Liste, siehe loadTasks
+let onlyOpen = false; // Erledigtes und Abgebrochenes ausblenden (nur Android-App, siehe mobile.js)
 let sortColumn = null;
 let sortAsc = true;
 let draggedTaskId = null;
 let draggedLeftTaskId = null;
 // Zoom = Pixel pro Tag (stufenlos). Klein = mehr Zeitraum sichtbar, groß = mehr Details.
-const ZOOM_PRESETS = { day: 64, week: 42, month: 20, quarter: 9, year: 3 };
-const ZOOM_MIN = 2;
+// Am Handy richten sich die Stufen nach der Breite: 7 Tage, 2½ Wochen, 6 Wochen, 1 Quartal, 1 Jahr auf einmal.
+const PHONE_TIMELINE_PX = IS_MOBILE_APP ? Math.max(200, Math.min(screen.width, screen.height) - 86) : 0;
+const ZOOM_PRESETS = IS_MOBILE_APP
+  ? { day: PHONE_TIMELINE_PX / 7, week: PHONE_TIMELINE_PX / 17, month: PHONE_TIMELINE_PX / 45, quarter: PHONE_TIMELINE_PX / 100, year: PHONE_TIMELINE_PX / 365 }
+  : { day: 64, week: 42, month: 20, quarter: 9, year: 3 };
+const ZOOM_MIN = IS_MOBILE_APP ? 0.5 : 2;
 const ZOOM_MAX = 140;
-const ZOOM_KEY = `${STORAGE_KEY}_zoom`;
+const ZOOM_KEY = `${STORAGE_KEY}_zoom${IS_MOBILE_APP ? '_handy' : ''}`;
 let ganttDayWidth = ZOOM_PRESETS.week;
 let ganttMinDate = null;
 
@@ -231,9 +257,16 @@ function isClosed(t) {
   return t.status === 'Erledigt' || t.status === 'Abgebrochen';
 }
 
+// Fertig = tatsächliche Termine: nicht mehr ziehbar, wandert nicht mit Vorgängern mit (im Editor weiter änderbar)
+function hasFixedDates(t) {
+  return t.status === 'Erledigt' || t.progress >= 100;
+}
+
 // Status setzen und Verlauf mitschreiben (Grundlage für Tages- und Wochenbericht)
 function setTaskStatus(task, newStatus) {
   if (!task || task.status === newStatus) return;
+  if (newStatus === 'Erledigt') setActualEnd(task);
+  else if (task.status === 'Erledigt') restoreOpenDates(task);
   const now = new Date().toISOString();
   task.prevStatus = task.status || '';
   task.status = newStatus;
@@ -245,6 +278,28 @@ function setTaskStatus(task, newStatus) {
   if (newStatus === 'Offen' && task.progress === 100) task.progress = 0;
 }
 
+// Erledigt = tatsächliches Ende ist heute, auch an Wochenenden und Feiertagen.
+// Die bisherigen Termine bleiben in openStart/openEnd, falls die Aufgabe wieder geöffnet wird.
+// Meilensteine sind feste Termine und behalten ihr Datum.
+function setActualEnd(task) {
+  if (task.milestone) return;
+  const today = dayKey(new Date());
+  task.openStart = task.startDate || '';
+  task.openEnd = task.endDate || '';
+  task.endDate = today;
+  if (task.startDate > today) task.startDate = today;
+}
+
+function restoreOpenDates(task) {
+  // von Hand geänderte Termine nicht überschreiben
+  if (task.openEnd && task.endDate === dayKey(task.doneAt)) {
+    task.startDate = task.openStart || task.startDate;
+    task.endDate = task.openEnd;
+  }
+  delete task.openStart;
+  delete task.openEnd;
+}
+
 function getStatusOptions(selected) {
   return STATUS_ORDER.map(st => `<option value="${st}" ${st === selected ? 'selected' : ''}>${st}</option>`).join('');
 }
@@ -253,9 +308,10 @@ const GROUPBY_KEY = `${STORAGE_KEY}_groupby`;
 const COLLAPSED_KEY = `${STORAGE_KEY}_collapsed`;
 let groupBy = 'group';
 let collapsedGroups = new Set();
+let openedDoneGroups = new Set(); // von Hand aufgeklappte fertige Gruppen im Gantt, gilt bis zum Neustart
 
 // Gantt Layout
-const ROW_H = 56;
+const ROW_H = IS_MOBILE_APP ? 48 : 56;
 const GROUP_H = 40;
 
 // Interactive Dependency Linking State (2D)
@@ -278,8 +334,17 @@ function initWorkspaceUI() {
       ? `Projekt "${currentWorkspace.projectName}" – gespeichert in daten/${currentWorkspace.projectName}/tasks.json, mit Änderungsprotokoll`
       : `Projekt "${currentWorkspace.projectName}" – gespeichert nur in diesem Browser (${currentWorkspace.storageKey})`;
   }
+  if (SERVER_MODE) showAppVersion();
   if (dropdownTitle) dropdownTitle.innerText = `Workspace: ${currentWorkspace.projectName}`;
   document.title = `${currentWorkspace.projectName} – Projekt-Status-Board`;
+}
+
+// Version des laufenden Programms, unten im Menü
+async function showAppVersion() {
+  try {
+    const { version } = await (await fetch('/api/health', { cache: 'no-store' })).json();
+    document.getElementById('appVersion').innerText = `Version ${version}`;
+  } catch (e) {}
 }
 
 // Abhängigkeiten werden als Array von Vorgänger-IDs gespeichert.
@@ -293,12 +358,22 @@ function normalizeDeps(val) {
 function normalizeTask(t) {
   return {
     ...t,
+    // ohne eindeutige Kennung kann nicht gespeichert werden (z. B. fremde JSON-Dateien)
+    id: t.id ? String(t.id) : `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     group: (t.group || t.gruppe || '').trim(),
     startDate: t.startDate || t.deadline || toISO(new Date()),
-    endDate: t.endDate || t.deadline || addDays(5),
+    // ohne Ende (konnte 1.7.0 bis 1.7.2 speichern): 5 Tage ab heute, aber nie vor dem Start
+    endDate: t.endDate || t.deadline || shiftDay(t.startDate > addDays(0) ? t.startDate : addDays(0), 5),
     dependsOn: normalizeDeps(t.dependsOn || t.depends_on),
+    attachments: normalizeAttachments(t.attachments),
     progress: typeof t.progress === 'number' ? t.progress : (t.status === 'Erledigt' ? 100 : 0)
   };
+}
+
+// nur brauchbare Einträge (fremde JSON-Dateien); undefined = keine, das Feld wird dann nicht gespeichert
+function normalizeAttachments(list) {
+  const valid = Array.isArray(list) ? list.filter(a => a && typeof a.file === 'string' && a.file).map(a => ({ ...a, name: String(a.name || a.file) })) : [];
+  return valid.length ? valid : undefined;
 }
 
 function dropDanglingDeps() {
@@ -317,14 +392,16 @@ async function loadTasks() {
       if (stored) {
         tasks = JSON.parse(stored).map(normalizeTask);
         dropDanglingDeps();
+        resetUndo();
       } else {
-        tasks = DEFAULT_TASKS.map(normalizeTask);
+        tasks = buildDefaultTasks().map(normalizeTask);
         saveTasks();
       }
     }
   } catch (e) {
     console.error('Fehler beim Laden:', e);
-    tasks = DEFAULT_TASKS.map(normalizeTask);
+    tasks = SERVER_MODE ? [] : buildDefaultTasks().map(normalizeTask);
+    if (SERVER_MODE) blockSaving(readStored(STORAGE_KEY));
   }
   if (SERVER_MODE) loadProjectMenu();
 
@@ -337,12 +414,22 @@ async function loadTasks() {
   }
   document.getElementById('groupBySelect').value = groupBy;
 
-  initGanttScrollSync();
+  initTimelineScrollSync('gantt');
   initGanttZoom();
-  switchView('gantt');
+  initPlanView();
+  initGanttDrag();
+  initPrint();
+  initMobile();
+  initProjects();
+  initAttachments();
+  switchView(takeSwitchedView() || (IS_MOBILE_APP ? 'list' : 'gantt'));
   initAutoExtend();
   initHoverCard();
   initLayout();
+  initStorage();
+  initSync();
+  if (SERVER_MODE) initUpdates();
+  openRequestedTask();
 }
 
 function saveViewState() {
@@ -353,9 +440,9 @@ function saveViewState() {
 }
 
 // Linke Aufgabenliste und Timeline vertikal synchron scrollen
-function initGanttScrollSync() {
-  const left = document.getElementById('ganttLabelScroll');
-  const right = document.getElementById('ganttTimelineWrapper');
+function initTimelineScrollSync(view) {
+  const left = document.getElementById(`${view}LabelScroll`);
+  const right = document.getElementById(`${view}TimelineWrapper`);
   let lock = null;
   const sync = (src, dst) => () => {
     if (lock && lock !== src) return;
@@ -410,18 +497,59 @@ function getGroupColor(key) {
   return GROUP_COLORS[h % GROUP_COLORS.length];
 }
 
+// Fortschritt einer Gruppe, nach Dauer gewichtet. 100 nur, wenn wirklich alles auf 100 steht.
+function getGroupProgress(list) {
+  let weight = 0, sum = 0;
+  list.forEach(t => {
+    const days = Math.max(1, dayDiff(t.startDate, t.endDate) + 1) || 1;
+    weight += days;
+    sum += (t.progress || 0) * days;
+  });
+  const pct = weight ? Math.round(sum / weight) : 0;
+  return pct === 100 && list.some(t => (t.progress || 0) < 100) ? 99 : pct;
+}
+
+// Gantt und PDF: Gruppen mit wenig Fortschritt oben, fertige unten. Phasen und Status behalten ihre feste Reihenfolge.
+function buildGanttGroups(list) {
+  const groups = buildGroups(list);
+  if (groupBy !== 'group') return groups;
+  const pct = new Map(groups.map(g => [g, getGroupProgress(g.tasks)]));
+  return groups.sort((a, b) => pct.get(a) - pct.get(b));
+}
+
+// Fertig = alle Aufgaben der Gruppe auf 100 %, auch die gerade ausgefilterten
+function isDoneGroup(key) {
+  if (groupBy !== 'group' || key === null) return false;
+  const list = tasks.filter(t => getGroupKey(t) === key);
+  return list.length > 0 && getGroupProgress(list) === 100;
+}
+
+// Fertige Gruppen sind im Gantt von selbst zugeklappt, außer man sucht gerade etwas oder filtert nach einer Gruppe
+function isAutoCollapsed(key) {
+  return currentView === 'gantt' && isDoneGroup(key) &&
+    !document.getElementById('filterSearch').value.trim() && document.getElementById('filterGroup').value === 'ALL';
+}
+
 function collapseId(key) {
   return `${groupBy}:${key}`;
 }
 
 function isGroupCollapsed(key) {
-  return key !== null && collapsedGroups.has(collapseId(key));
+  if (key === null) return false;
+  return isAutoCollapsed(key) ? !openedDoneGroups.has(collapseId(key)) : collapsedGroups.has(collapseId(key));
+}
+
+function setGroupCollapsed(key, collapsed) {
+  const id = collapseId(key);
+  if (isAutoCollapsed(key)) {
+    if (collapsed) openedDoneGroups.delete(id); else openedDoneGroups.add(id);
+  } else if (collapsed) collapsedGroups.add(id);
+  else collapsedGroups.delete(id);
 }
 
 function toggleGroup(key, e) {
   if (e) e.stopPropagation();
-  const id = collapseId(key);
-  if (collapsedGroups.has(id)) collapsedGroups.delete(id); else collapsedGroups.add(id);
+  setGroupCollapsed(key, !isGroupCollapsed(key));
   saveViewState();
   render();
 }
@@ -429,9 +557,7 @@ function toggleGroup(key, e) {
 function toggleAllGroups() {
   const keys = buildGroups(getFilteredTasks()).map(g => g.key).filter(k => k !== null);
   const allCollapsed = keys.length > 0 && keys.every(k => isGroupCollapsed(k));
-  keys.forEach(k => {
-    if (allCollapsed) collapsedGroups.delete(collapseId(k)); else collapsedGroups.add(collapseId(k));
-  });
+  keys.forEach(k => setGroupCollapsed(k, !allCollapsed));
   saveViewState();
   render();
 }
@@ -504,104 +630,9 @@ function populateGroupControls() {
   phaseFilter.value = [...phaseFilter.options].some(o => o.value === currentPhase) ? currentPhase : 'ALL';
 }
 
-// reason: 'import' / 'reset' – der Server protokolliert dann "importiert" statt einzelner Feldänderungen
-function saveTasks(reason) {
-  try {
-    // im Server-Modus nur Zwischenspeicher für den Fall, dass der Server nicht erreichbar ist
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-  } catch (e) {
-    if (!SERVER_MODE) showToast('Speicherfehler im Browser', 'error');
-  }
-  if (SERVER_MODE) pushTasksToServer(reason);
-}
-
 // -------------------------------------------------------------
-// SERVER (lokale Node-App)
+// PROJEKTE
 // -------------------------------------------------------------
-const SERVER_STAMP_FIELDS = ['createdAt', 'updatedAt', 'statusChangedAt', 'doneAt', 'blockedSince', 'prevStatus'];
-let serverSaveInFlight = false;
-let serverSavePending = false;
-let serverPendingReason = '';
-let serverOnline = null;
-
-function apiUrl(resource, params) {
-  const query = params ? `?${new URLSearchParams(params)}` : '';
-  return `/api/projects/${encodeURIComponent(currentWorkspace.projectName)}/${resource}${query}`;
-}
-
-async function loadTasksFromServer() {
-  try {
-    const res = await fetch(apiUrl('tasks'), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    setServerStatus(true);
-    if (data.exists) {
-      tasks = data.tasks.map(normalizeTask);
-      dropDanglingDeps();
-    } else {
-      // neues Projekt startet leer – nur beim allerersten Start bekommt das Hauptprojekt Demodaten
-      tasks = data.firstStart && currentWorkspace.projectName === DEFAULT_SERVER_PROJECT ? DEFAULT_TASKS.map(normalizeTask) : [];
-      saveTasks();
-    }
-  } catch (e) {
-    setServerStatus(false);
-    const cached = localStorage.getItem(STORAGE_KEY);
-    tasks = cached ? JSON.parse(cached).map(normalizeTask) : [];
-    showToast('Server nicht erreichbar – zuletzt bekannter Stand aus dem Browser geladen', 'error', { duration: 6000 });
-  }
-}
-
-// Speichert den kompletten Stand; der Server protokolliert die Unterschiede mit Zeitstempel
-async function pushTasksToServer(reason = '') {
-  if (projectDeleted) return;
-  if (serverSaveInFlight) {
-    serverSavePending = true;
-    serverPendingReason = reason || serverPendingReason;
-    return;
-  }
-  serverSaveInFlight = true;
-  try {
-    const body = JSON.stringify(tasks);
-    const res = await fetch(apiUrl('tasks', reason ? { reason } : undefined), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: body.length < 60000
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    // vom Server gesetzte Zeitstempel übernehmen
-    const byId = new Map(data.tasks.map(t => [t.id, t]));
-    tasks.forEach(t => {
-      const s = byId.get(t.id);
-      if (s) SERVER_STAMP_FIELDS.forEach(f => { if (s[f] !== undefined) t[f] = s[f]; });
-    });
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch (e) {}
-    setServerStatus(true);
-  } catch (e) {
-    if (serverOnline !== false) showToast('Server nicht erreichbar – Änderung nur im Browser zwischengespeichert', 'error', { duration: 6000 });
-    setServerStatus(false);
-  } finally {
-    serverSaveInFlight = false;
-    if (serverSavePending) {
-      const pendingReason = serverPendingReason;
-      serverSavePending = false;
-      serverPendingReason = '';
-      pushTasksToServer(pendingReason);
-    }
-  }
-}
-
-function setServerStatus(online) {
-  serverOnline = online;
-  const badge = document.getElementById('workspaceBadge');
-  const name = document.getElementById('workspaceBadgeName');
-  if (!badge || !name) return;
-  // nur bei Problemen sichtbar
-  badge.classList.toggle('hidden', online);
-  badge.title = 'Lokaler Server nicht erreichbar – läuft die App (EXE) noch? Änderungen werden vorerst nur im Browser gespeichert.';
-}
-
 async function loadProjectMenu() {
   const container = document.getElementById('projectMenu');
   if (!container) return;
@@ -612,7 +643,7 @@ async function loadProjectMenu() {
   } catch (e) {}
   if (!projects.some(p => p.name === currentWorkspace.projectName)) projects.unshift({ name: currentWorkspace.projectName, tasks: tasks.length });
   document.getElementById('projectMenuList').innerHTML = projects.map(p => `
-    <a href="?projekt=${encodeURIComponent(p.name)}" class="group w-full text-left px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 ${p.name === currentWorkspace.projectName ? 'font-semibold text-emerald-700 dark:text-emerald-400' : ''}">
+    <a href="?projekt=${encodeURIComponent(p.name)}" class="group w-full text-left px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 ${p.name === currentWorkspace.projectName ? 'font-semibold text-main-700 dark:text-main-400' : ''}">
       ${icon(p.name === currentWorkspace.projectName ? 'circle-check' : 'folder-open', 'w-4')}
       <span class="truncate flex-1">${escapeHTML(p.name)}</span>
       <span class="text-[10px] text-slate-400 group-hover:hidden">${p.tasks}</span>
@@ -651,7 +682,10 @@ async function deleteProject(name) {
     showToast(`Löschen fehlgeschlagen: ${e.message}`, 'error');
     return;
   }
-  try { localStorage.removeItem(`project_board_server_${name}`); } catch (e) {}
+  try {
+    localStorage.removeItem(`project_board_server_${name}`);
+    localStorage.removeItem(`project_board_server_${name}_unsaved`);
+  } catch (e) {}
 
   if (!isCurrent) {
     showToast(`Projekt „${name}“ gelöscht (im Papierkorb)`);
@@ -726,7 +760,7 @@ function getFilteredTasks() {
 
     const matchesInbox = !inboxOnly || isInboxTask(t);
 
-    return matchesQuery && matchesPhase && matchesPriority && matchesStatus && matchesGroup && matchesInbox;
+    return (!onlyOpen || !isClosed(t)) && matchesQuery && matchesPhase && matchesPriority && matchesStatus && matchesGroup && matchesInbox;
   });
 }
 

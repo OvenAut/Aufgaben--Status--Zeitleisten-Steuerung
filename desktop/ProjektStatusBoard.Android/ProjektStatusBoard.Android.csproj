@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Android-App: WebView mit derselben Oberfläche aus public/, /api/... beantwortet BoardCore direkt in der App.
+       Abgleich mit dem PC über den App-Ordner in OneDrive.
+       local.props (nicht im Repository): AndroidSdkDirectory, JavaSdkDirectory und Signaturschlüssel dieses Rechners. -->
+  <Import Project="local.props" Condition="Exists('local.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ProjektStatusBoard.Mobile</RootNamespace>
+    <AssemblyName>ProjektStatusBoard.Android</AssemblyName>
+    <ApplicationId>at.projektstatusboard.app</ApplicationId>
+    <ApplicationTitle>Projekt-Board</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- bei jeder Veröffentlichung erhöhen, sonst lässt sich die neue APK nicht über die alte installieren -->
+    <ApplicationVersion>20</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- auch Debug-APKs vollständig, sonst starten sie nach "adb install" nicht -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BoardCore\BoardCore.csproj" />
+    <AndroidAsset Include="..\..\public\**\*" Link="Assets\web\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -1,9 +1,82 @@
 // Dialoge: Aufgaben-Formular, Menü, Export/Import, KI-Schnellimport
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
+
+// Aufgaben-Formular: oben, was sich ständig ändert (nächster Schritt, Notizen, Fortschritt, Status).
+// Der Rest (Titel, Gruppe, Termine, Priorität …) klappt unter "Weitere Angaben" auf.
+// 'closed' / 'open' = Aufgabe bearbeiten, Rest zu- oder aufgeklappt; 'new' = neue Aufgabe, alle Felder ohne Aufklappen
+let taskFormView = 'new';
+
+function setTaskFormView(view) {
+  taskFormView = view;
+  const el = id => document.getElementById(id);
+  const title = el('taskFormTitle');
+  const notes = el('taskNotes');
+  // Notizen behalten beim Aufklappen ihre Höhe (am Handy füllen sie zugeklappt den freien Platz)
+  notes.style.minHeight = view === 'open' ? `${notes.offsetHeight}px` : '';
+  if (view === 'new') el('taskFormCommon').before(title);
+  else el('taskFormDetails').before(title);
+  arrangeTaskFields(view === 'new');
+  title.classList.toggle('hidden', view === 'closed');
+  el('taskFormDetails').classList.toggle('hidden', view === 'closed');
+  el('btnTaskDetails').classList.toggle('hidden', view === 'new');
+  el('btnTaskDetails').setAttribute('aria-expanded', String(view === 'open'));
+  refreshTaskFormTexts();
+}
+
+// Neue Aufgabe: Titel, Notizen, Gruppe, nächster Schritt, dann der Rest.
+// Beim Bearbeiten: nächster Schritt vor den Notizen, die Gruppe steht unter "Weitere Angaben".
+function arrangeTaskFields(isNew) {
+  const el = id => document.getElementById(id);
+  if (isNew) el('taskNotesField').after(el('taskGroupField'), el('taskNextField'));
+  else {
+    el('taskNotesField').before(el('taskNextField'));
+    el('taskGroupRow').prepend(el('taskGroupField'));
+  }
+  el('taskGroupRow').style.gridTemplateColumns = isNew ? '1fr' : ''; // "Verantwortlich" steht dann allein in der Zeile
+  if (!IS_MOBILE_APP) return; // am PC speichert die Eingabetaste
+  // Eingabetaste der Tastatur: weiter zum nächsten Feld statt gleich speichern
+  [['taskTitle', 'taskNotes'], ['taskGroup', 'taskNextAction']].forEach(([id, next]) => {
+    el(id).enterKeyHint = isNew ? 'next' : '';
+    el(id).onkeydown = !isNew ? null : e => {
+      if (e.key !== 'Enter') return; // auch mitten im Wort: Android-Tastaturen melden dort immer isComposing
+      e.preventDefault();
+      el(next).focus();
+    };
+  });
+}
+
+function toggleTaskDetails() {
+  const open = taskFormView !== 'open';
+  setTaskFormView(open ? 'open' : 'closed');
+  if (open) document.getElementById('btnTaskDetails').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Kopfzeile (Titel der Aufgabe) und Zeile auf dem Knopf "Weitere Angaben" nach den Feldern richten
+function refreshTaskFormTexts() {
+  const value = id => document.getElementById(id).value.trim();
+  if (taskFormView !== 'new') {
+    document.getElementById('modalTitle').innerHTML =
+      `<svg class="icon text-main-500 flex-shrink-0" aria-hidden="true"><use href="#i-square-pen"></use></svg> <span class="min-w-0 break-words">${escapeHTML(value('taskTitle') || 'Aufgabe bearbeiten')}</span>`;
+  }
+  const start = value('taskStartDate');
+  const end = value('taskEndDate');
+  const range = document.getElementById('taskMilestone').checked || start === end
+    ? (end && formatDate(end))
+    : (start && end && `${formatDate(start)} – ${formatDate(end)}`);
+  document.getElementById('taskDetailsSummary').textContent =
+    [range, value('taskGroup'), value('taskOwner'), value('taskPhase'), `Priorität ${value('taskPriority')}`].filter(Boolean).join(' · ');
+}
+document.getElementById('taskForm').addEventListener('input', refreshTaskFormTexts);
+
+// Pflichtfeld im zugeklappten Teil leer: aufklappen, sonst zeigt der Browser keinen Hinweis
+document.getElementById('taskForm').addEventListener('invalid', () => {
+  if (taskFormView === 'closed') setTaskFormView('open'); // Pflichtfelder gibt es nur dort
+}, true);
 
 function openTaskModal(isEdit = false) {
   const modal = document.getElementById('taskModal');
   const title = document.getElementById('modalTitle');
+  formDatesBeforeDone = null;
   if (!isEdit) {
     document.getElementById('taskForm').reset();
     document.getElementById('taskId').value = '';
@@ -14,10 +87,15 @@ function openTaskModal(isEdit = false) {
     document.getElementById('taskGroup').value = '';
     document.getElementById('taskOwner').value = '';
     document.getElementById('taskMilestone').checked = false;
-    title.innerHTML = '<svg class="icon text-emerald-500" aria-hidden="true"><use href="#i-plus"></use></svg> Neue Aufgabe erstellen';
+    title.innerHTML = '<svg class="icon text-main-500" aria-hidden="true"><use href="#i-plus"></use></svg> Neue Aufgabe erstellen';
+    setTaskFormView('new');
+    resetFormAttachments(null);
   }
-  document.getElementById('aiAutoCopy').checked = isAiAutoCopy();
   modal.classList.remove('hidden');
+  if (!isEdit) {
+    modal.scrollTop = 0;
+    document.getElementById('taskTitle').focus(); // öffnet am Handy auch die Tastatur
+  }
 }
 
 // Klick ins Datumsfeld öffnet den Kalender des Browsers (nicht nur das kleine Symbol)
@@ -29,12 +107,14 @@ function openNativeDatePicker(input) {
 
 function closeTaskModal() {
   document.getElementById('taskModal').classList.add('hidden');
+  discardFormAttachments(); // nach dem Speichern ist nichts mehr offen
 }
 
 function editTask(id) {
   const task = tasks.find(t => t.id === id);
   if (!task) return;
 
+  formDatesBeforeDone = null;
   document.getElementById('taskId').value = task.id;
   document.getElementById('taskTitle').value = task.title || '';
   document.getElementById('taskGroup').value = task.group || '';
@@ -52,9 +132,10 @@ function editTask(id) {
   document.getElementById('taskNextAction').value = task.nextAction || '';
   document.getElementById('taskNotes').value = task.notes || '';
 
-  document.getElementById('modalTitle').innerHTML = '<svg class="icon text-emerald-500" aria-hidden="true"><use href="#i-square-pen"></use></svg> Aufgabe bearbeiten';
-  document.getElementById('aiAutoCopy').checked = isAiAutoCopy();
+  setTaskFormView('closed');
+  resetFormAttachments(task);
   document.getElementById('taskModal').classList.remove('hidden');
+  document.getElementById('taskModal').scrollTop = 0;
 }
 
 function deleteTask(id) {
@@ -68,11 +149,15 @@ function deleteTask(id) {
   tasks = tasks.filter(t => t.id !== id);
   saveTasks();
   render();
-  showToast(`"${name}" wurde gelöscht.`);
+  showToast(`"${name}" wurde gelöscht.`, 'success', undoOption());
 }
 
 function handleTaskSubmit(e) {
   e.preventDefault();
+  if (formAttachments.busy) {
+    showToast('Ein Anhang wird noch übernommen – bitte gleich noch einmal speichern', 'info');
+    return;
+  }
   const id = document.getElementById('taskId').value;
   const title = document.getElementById('taskTitle').value.trim();
   const group = document.getElementById('taskGroup').value.trim();
@@ -87,6 +172,7 @@ function handleTaskSubmit(e) {
   const startDate = document.getElementById('taskStartDate').value;
   const endDate = document.getElementById('taskEndDate').value;
   if (endDate < startDate) {
+    if (taskFormView === 'closed') setTaskFormView('open');
     showToast('Das Enddatum liegt vor dem Startdatum', 'error');
     return;
   }
@@ -98,19 +184,30 @@ function handleTaskSubmit(e) {
     const index = tasks.findIndex(t => t.id === id);
     if (index !== -1) {
       const oldStatus = tasks[index].status;
+      const oldStartDate = tasks[index].startDate;
       const oldEndDate = tasks[index].endDate;
       tasks[index] = { 
         ...tasks[index], 
         title, group, owner, milestone, dependsOn, phase, priority, progress, startDate, endDate, nextAction, notes,
+        attachments: takeFormAttachments(tasks[index].attachments),
         status: oldStatus,
         quick: false,
         updatedAt: new Date().toISOString()
       };
       saved = tasks[index];
+      const finishing = status === 'Erledigt' && oldStatus !== 'Erledigt';
       setTaskStatus(saved, status);
+      // im Formular stehen die Termine schon passend zum Status (syncStatusDates) – sie gelten
+      saved.startDate = startDate;
+      saved.endDate = endDate;
+      if (finishing && !milestone) {
+        saved.openStart = oldStartDate;
+        saved.openEnd = oldEndDate;
+      }
       saved.progress = progress;
       // Enddatum von Hand geändert = neue Planung -> Markierung "automatisch verlängert" entfällt
-      if (endDate !== oldEndDate) {
+      // (beim Erledigen bleibt sie: daran erkennen die Berichte "verspätet")
+      if (endDate !== oldEndDate && status !== 'Erledigt' && oldStatus !== 'Erledigt') {
         delete saved.originalEndDate;
         delete saved.extendedCount;
       }
@@ -120,6 +217,7 @@ function handleTaskSubmit(e) {
     saved = {
       id: 't-' + Date.now(),
       title, group, owner, milestone, dependsOn, phase, priority, status, progress, startDate, endDate, nextAction, notes,
+      attachments: takeFormAttachments(),
       createdAt: now,
       updatedAt: now,
       statusChangedAt: now,
@@ -140,9 +238,6 @@ function handleTaskSubmit(e) {
   saveTasks();
   closeTaskModal();
   render();
-
-  // KI-Rechtschreibprüfung: Prompt + JSON der gespeicherten Aufgabe gleich in die Zwischenablage
-  if (saved && document.getElementById('aiAutoCopy').checked) copyProofreadForTask(saved);
 }
 
 function toggleMenu() {
@@ -163,7 +258,7 @@ function exportJSON() {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(tasks, null, 2));
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `${currentWorkspace.projectName}_backup_${new Date().toISOString().split('T')[0]}.json`);
+  downloadAnchor.setAttribute("download", `${currentWorkspace.projectName}_backup_${dayKey(new Date())}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -194,7 +289,7 @@ function exportCSV() {
   const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute("href", encodeURI(csvContent));
-  downloadAnchor.setAttribute("download", `${currentWorkspace.projectName}_aufgaben_${new Date().toISOString().split('T')[0]}.csv`);
+  downloadAnchor.setAttribute("download", `${currentWorkspace.projectName}_aufgaben_${dayKey(new Date())}.csv`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -408,7 +503,7 @@ function processAiJsonImport() {
       saveTasks();
       render();
       closeAiImportModal();
-      showToast(`${addedCount} Aufgabe(n) erfolgreich ins Board übernommen`);
+      showToast(`${addedCount} Aufgabe(n) erfolgreich ins Board übernommen`, 'success', undoOption());
     } else {
       showToast('Keine gültige Aufgabenstruktur gefunden', 'error');
     }
@@ -425,12 +520,12 @@ function importJSON(event) {
   reader.onload = function(e) {
     try {
       const imported = JSON.parse(e.target.result);
-      if (Array.isArray(imported)) {
+      if (Array.isArray(imported) && imported.every(t => t && typeof t === 'object' && !Array.isArray(t))) {
         tasks = imported.map(normalizeTask);
         dropDanglingDeps();
         saveTasks('import');
         render();
-        showToast(`${imported.length} Aufgaben erfolgreich importiert`);
+        showToast(`${imported.length} Aufgaben erfolgreich importiert`, 'success', undoOption());
         if (currentView === 'gantt') setTimeout(scrollGanttToToday, 60);
       } else {
         showToast('Ungültiges Dateiformat', 'error');
@@ -444,8 +539,9 @@ function importJSON(event) {
 }
 
 function resetToSampleData() {
-  tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS)).map(normalizeTask);
+  if (tasks.length && !confirm(`Alle ${tasks.length} Aufgaben dieses Projekts durch Demodaten ersetzen?`)) return;
+  tasks = buildDefaultTasks().map(normalizeTask);
   saveTasks('reset');
   render();
-  showToast('Demodaten wiederhergestellt');
+  showToast('Demodaten wiederhergestellt', 'success', undoOption());
 }

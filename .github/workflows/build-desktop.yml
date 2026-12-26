@@ -1,6 +1,6 @@
-# Windows-Desktop-App (.NET 10 WPF + WebView2): bauen, Selbsttest auf Windows, als Download bereitstellen.
-# Dazu ein Vergleichstest unter Linux, ob der C#-Nachbau sich genau wie der Node-Server verhält.
-name: Desktop-App (.NET 10) bauen
+# Windows-Desktop-App (.NET 11 WPF + WebView2): bauen, Selbsttest auf Windows, als Download bereitstellen.
+# Dazu die automatischen Tests (Terminlogik der Oberfläche, Speicherung über die API).
+name: Desktop-App (.NET 11) bauen
 
 on:
   push:
@@ -8,7 +8,8 @@ on:
     paths:
       - 'public/**'
       - 'desktop/**'
-      - 'server/**'
+      - 'tests/**'
+      - 'package.json'
       - '.github/workflows/build-desktop.yml'
   workflow_dispatch:
 
@@ -20,7 +21,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Desktop-App bauen
         run: dotnet publish desktop/ProjektStatusBoard/ProjektStatusBoard.csproj -c Release -o dist/desktop
@@ -64,7 +65,7 @@ jobs:
           path: dist/desktop/Projekt-Status-Board.exe
           if-no-files-found: error
 
-  parity-node-vs-net:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,11 +74,24 @@ jobs:
           node-version: 22
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - name: Vergleich Node-Server ↔ C#-Nachbau
+          dotnet-version: '11.0.x'
+      - name: Tests
+        run: npm test
+
+  android:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      # nur prüfen, ob die App baut – die installierbare APK entsteht mit dem eigenen Schlüssel (npm run build:android)
+      - name: Android-App bauen
+        shell: pwsh
         run: |
-          dotnet build desktop/DevHost/DevHost.csproj -c Release
-          node server/server.js --no-browser --port 3401 --data "$RUNNER_TEMP/node" &
-          dotnet desktop/DevHost/bin/Release/net10.0/DevHost.dll --port 3402 --data "$RUNNER_TEMP/net" --public public &
-          sleep 5
-          node desktop/tests/parity.mjs "$RUNNER_TEMP/node" "$RUNNER_TEMP/net"
+          dotnet workload install android
+          $project = 'desktop/ProjektStatusBoard.Android/ProjektStatusBoard.Android.csproj'
+          $paths = "-p:AndroidSdkDirectory=$env:ANDROID_HOME", "-p:JavaSdkDirectory=$env:RUNNER_TEMP\jdk"
+          dotnet build $project -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True @paths
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build $project -c Debug @paths

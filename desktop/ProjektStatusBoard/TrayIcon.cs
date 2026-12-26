@@ -6,7 +6,7 @@ namespace ProjektStatusBoard;
 
 /// <summary>
 /// Symbol im Infobereich der Taskleiste (neben der Uhr):
-/// Klick öffnet das Fenster, Rechtsklick zeigt Öffnen / Mit Windows starten / Beenden.
+/// Klick öffnet das Fenster, Rechtsklick zeigt Öffnen / Datenordner wählen / Mit Windows starten / Beenden.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -16,7 +16,7 @@ internal sealed class TrayIcon : IDisposable
 
     private static string HintFlagFile => Path.Combine(App.LocalAppDir, "hinweis_infobereich_gezeigt");
 
-    public TrayIcon(MainWindow window)
+    public TrayIcon(MainWindow window, string dataDir, bool keepAutostart)
     {
         _window = window;
 
@@ -29,8 +29,9 @@ internal sealed class TrayIcon : IDisposable
         {
             CheckOnClick = false
         };
+        var folder = new Forms.ToolStripMenuItem("Datenordner wählen …", null, (_, _) => ChooseDataFolder(dataDir));
         var exit = new Forms.ToolStripMenuItem("Beenden", null, (_, _) => _window.RequestExit());
-        menu.Items.AddRange([open, new Forms.ToolStripSeparator(), _autostartItem, new Forms.ToolStripSeparator(), exit]);
+        menu.Items.AddRange([open, new Forms.ToolStripSeparator(), folder, _autostartItem, new Forms.ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => _autostartItem.Checked = Autostart.IsEnabled;
 
         using var iconStream = Application.GetResourceStream(new Uri("pack://application:,,,/app.ico")).Stream;
@@ -46,8 +47,30 @@ internal sealed class TrayIcon : IDisposable
             if (e.Button == Forms.MouseButtons.Left) _window.BringToFront();
         };
 
-        // Autostart-Eintrag einer verschobenen EXE auf den aktuellen Ort nachziehen
-        if (Autostart.IsEnabled && !Autostart.PointsToThisExe) TrySetAutostart(true);
+        _icon.BalloonTipClicked += (_, _) =>
+        {
+            if (_updateBalloon) _window.BringToFront(); // dort steht der Hinweis mit „Installieren“
+        };
+
+        // Autostart-Eintrag einer verschobenen EXE auf den aktuellen Ort nachziehen (nicht, wenn sie nur mit --data ausprobiert wird)
+        if (!keepAutostart && Autostart.IsEnabled && !Autostart.PointsToThisExe) TrySetAutostart(true);
+    }
+
+    private bool _updateBalloon;
+
+    /// <summary>Neue Version melden, wenn das Fenster gerade nicht vorne ist</summary>
+    public void ShowUpdate(string version)
+    {
+        if (_window.IsActive) return;
+        _updateBalloon = true;
+        _icon.ShowBalloonTip(8000, $"Version {version} ist da", "Hier klicken, um das Projekt-Status-Board zu aktualisieren.", Forms.ToolTipIcon.Info);
+    }
+
+    private void ChooseDataFolder(string current)
+    {
+        if (!DataLocation.Choose(current)) return;
+        ((App)Application.Current).RestartAfterExit = true;
+        _window.RequestExit(); // wartet offene Speicherungen ab
     }
 
     private void ToggleAutostart()
@@ -55,6 +78,7 @@ internal sealed class TrayIcon : IDisposable
         var enable = !Autostart.IsEnabled;
         if (TrySetAutostart(enable))
         {
+            _updateBalloon = false;
             _icon.ShowBalloonTip(3000, "Projekt-Status-Board",
                 enable ? "Startet ab jetzt mit Windows – unsichtbar hier im Infobereich." : "Startet nicht mehr automatisch mit Windows.",
                 Forms.ToolTipIcon.Info);
@@ -89,6 +113,7 @@ internal sealed class TrayIcon : IDisposable
         {
             return;
         }
+        _updateBalloon = false;
         _icon.ShowBalloonTip(5000, "Projekt-Status-Board läuft weiter",
             "Das Fenster ist im Infobereich. Klick auf das Symbol öffnet es wieder, Rechtsklick → Beenden schließt das Programm.",
             Forms.ToolTipIcon.Info);

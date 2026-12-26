@@ -1,9 +1,9 @@
 // Überfällige Aufgaben automatisch verlängern
 // Nicht abgeschlossene Aufgaben, deren Enddatum heute oder früher liegt, bekommen als neues Ende
-// den nächsten Arbeitstag. Das ursprüngliche Ende bleibt in originalEndDate erhalten (für Anzeige
+// morgen. Das ursprüngliche Ende bleibt in originalEndDate erhalten (für Anzeige
 // und Berichte), extendedCount zählt die Verlängerungen. Meilensteine bleiben fest (Termine).
 // Läuft beim Laden und bei jedem Tageswechsel, solange das Board offen ist.
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 const AUTO_EXTEND_KEY = 'project_board_auto_extend';
 let lastExtendDay = null;
@@ -23,30 +23,19 @@ function syncAutoExtendToggle() {
   if (cb) cb.checked = isAutoExtendEnabled();
 }
 
-function localDayKey(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-// nächster Arbeitstag nach dem angegebenen Tag (Sa/So werden übersprungen)
-function nextWorkdayAfter(key) {
-  const d = new Date(`${key}T12:00:00`);
-  do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
-  return localDayKey(d);
-}
-
 function isExtendable(t) {
-  return !isClosed(t) && !t.milestone && !!t.endDate;
+  return !isClosed(t) && !hasFixedDates(t) && !t.milestone && !!t.endDate;
 }
 
 function extendOverdueTasks() {
-  const today = localDayKey();
+  const today = dayKey(new Date());
   lastExtendDay = today;
   if (!isAutoExtendEnabled()) return;
 
   const overdue = tasks.filter(t => isExtendable(t) && t.endDate <= today);
   if (!overdue.length) return;
 
-  const newEnd = nextWorkdayAfter(today);
+  const newEnd = shiftDay(today, 1);
   // Stand aller Aufgaben merken: auch verschobene Nachfolger müssen sich rückgängig machen lassen
   const snapshot = tasks.map(t => ({ id: t.id, startDate: t.startDate, endDate: t.endDate, originalEndDate: t.originalEndDate, extendedCount: t.extendedCount }));
 
@@ -55,7 +44,7 @@ function extendOverdueTasks() {
     t.extendedCount = (t.extendedCount || 0) + 1;
   });
 
-  // 1) Aufgaben ohne offenen Vorgänger: Ende auf den nächsten Arbeitstag
+  // 1) Aufgaben ohne offenen Vorgänger: Ende auf morgen
   const waitsForOpen = t => getPredecessors(t).some(p => !isClosed(p));
   overdue.filter(t => !waitsForOpen(t)).forEach(t => { t.endDate = newEnd; });
   // 2) Nachfolger hinter ihre (verlängerten) Vorgänger schieben – mit ihrer ursprünglichen Dauer
@@ -95,7 +84,7 @@ function extendOverdueTasks() {
 }
 
 // Tage, die das ursprüngliche Ende überschritten ist (0 = nicht überfällig)
-function getDaysOverOriginal(t, refKey = localDayKey()) {
+function getDaysOverOriginal(t, refKey = dayKey(new Date())) {
   const orig = t.originalEndDate || t.endDate;
   if (!orig || isClosed(t) || orig >= refKey) return 0;
   return Math.round((new Date(`${refKey}T12:00:00`) - new Date(`${orig}T12:00:00`)) / 86400000);
@@ -111,7 +100,12 @@ function initAutoExtend() {
   syncAutoExtendToggle();
   extendOverdueTasks();
   // Tageswechsel bei offenem Board erkennen (z. B. Board läuft über Nacht)
-  const check = () => { if (localDayKey() !== lastExtendDay) extendOverdueTasks(); };
+  const check = () => {
+    // nicht mitten in Eingaben oder beim Ziehen eingreifen – die nächste Prüfung kommt in 5 Minuten
+    if (dayKey(new Date()) === lastExtendDay || isAnyModalOpen() || isGanttDragging()) return;
+    extendOverdueTasks();
+    render(); // Heute-Linie und Fälligkeiten
+  };
   setInterval(check, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }

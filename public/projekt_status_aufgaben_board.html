@@ -1,43 +1,51 @@
 <!DOCTYPE html>
-<html lang="de" class="dark">
+<html lang="de" class="dark" data-colors="blue">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Projekt Status & Aufgaben Board (2D & 3D Gantt)</title>
+  <title>Projekt-Status-Board</title>
   <!-- Tailwind CSS, lokal gebaut (npm run build:css) -->
   <link rel="stylesheet" href="css/tailwind.css" />
   <!-- Schriften lokal (Inter, JetBrains Mono) -->
   <link rel="stylesheet" href="css/fonts.css" />
   <!-- Lucide Icons (lokal, siehe assets/icons/lucide + tools/build-icons.mjs) -->
+  <link rel="stylesheet" href="css/themes.css" />
   <link rel="stylesheet" href="css/board.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-[#030712] dark:text-slate-100 h-screen w-screen overflow-hidden flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+<body class="bg-slate-50 text-slate-800 dark:bg-page dark:text-slate-100 h-screen w-screen overflow-hidden flex flex-col antialiased selection:bg-main-500 selection:text-white">
 
   <!-- Full-Width Header -->
-  <header class="border-b border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-[#0b0f19]/95 backdrop-blur z-30 px-4 lg:px-6 py-2.5 flex-shrink-0 shadow-xs dark:shadow-none">
+  <header class="border-b border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-panel/95 backdrop-blur z-30 px-4 lg:px-6 py-2.5 flex-shrink-0 shadow-xs dark:shadow-none">
     <div class="w-full flex flex-wrap items-center justify-between gap-3">
       <!-- Title & Dynamic Workspace Detection -->
       <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-white text-base font-bold">
-          <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
-        </div>
+        <!-- Programmsymbol, siehe tools/app-icon.svg -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 240 240" class="w-9 h-9 flex-shrink-0" aria-hidden="true">
+          <rect x="8" y="8" width="240" height="240" rx="52" fill="#262729"/>
+          <g>
+            <path fill="#FFFFFF" fill-rule="evenodd" d="M62 63h32a27 27 0 0 1 0 54h-15v29h-17zM79 78v24h14a12 12 0 0 0 0-24zM133 63h33a21.5 21.5 0 0 1 15.5 36.4a24.9 24.9 0 0 1-11.5 46.6h-37zM150 78v15h15a7.5 7.5 0 0 0 0-15zM150 108v23h19a11.5 11.5 0 0 0 0-23z"/>
+            <rect x="52" y="176" width="44" height="16" rx="6" fill="#5ED1AD"/>
+            <rect x="106" y="176" width="44" height="16" rx="6" fill="#EACE21"/>
+            <rect x="160" y="176" width="44" height="16" rx="6" fill="#DE3858"/>
+          </g>
+        </svg>
         <div class="flex items-center gap-2 min-w-0">
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate" id="projectHeaderTitle">Projekt</h1>
-          <!-- nur sichtbar, wenn der lokale Server nicht erreichbar ist -->
+          <!-- nur sichtbar, wenn die Datendatei gerade nicht erreichbar ist -->
           <span id="workspaceBadge" class="hidden text-xs font-medium px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1.5">
             <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-circle-alert"></use></svg>
-            <span id="workspaceBadgeName">Server offline</span>
+            <span id="workspaceBadgeName">Speichern ausstehend</span>
           </span>
         </div>
       </div>
 
       <!-- Controls & Actions -->
-      <div class="flex items-center flex-wrap gap-2">
+      <div id="headerControls" class="flex items-center flex-wrap gap-2">
         <!-- View Toggle -->
         <div class="bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/70 flex items-center text-xs">
-          <button id="btnViewGantt" onclick="switchView('gantt')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-emerald-600 text-white shadow-sm">
+          <button id="btnViewGantt" onclick="switchView('gantt')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm">
             <svg class="icon" aria-hidden="true"><use href="#i-chart-gantt"></use></svg>
-            <span>Gantt-Chart</span>
+            <span>Gantt</span>
           </button>
           <button id="btnViewKanban" onclick="switchView('kanban')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
             <svg class="icon" aria-hidden="true"><use href="#i-kanban"></use></svg>
@@ -47,24 +55,37 @@
             <svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg>
             <span>Tabelle</span>
           </button>
+          <button id="btnViewProjects" onclick="switchView('projects')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200" title="Alle Projekte auf einer Zeitachse">
+            <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
+            <span>Projekte</span>
+          </button>
         </div>
 
 
+        <!-- Rückgängig / Wiederholen -->
+        <div class="flex items-center gap-1">
+          <button id="btnUndo" onclick="undo()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg class="icon px-0.5" aria-hidden="true"><use href="#i-undo-2"></use></svg></button>
+          <button id="btnRedo" onclick="redo()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg class="icon px-0.5" style="transform: scaleX(-1)" aria-hidden="true"><use href="#i-undo-2"></use></svg></button>
+        </div>
+
+        <!-- Abgleich mit OneDrive (nur Android-App) -->
+        <button id="btnSync" onclick="openSyncModal()" class="hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition" title="Abgleich mit OneDrive" aria-label="Abgleich mit OneDrive"><svg id="btnSyncIcon" class="icon px-0.5" aria-hidden="true"><use href="#i-cloud"></use></svg></button>
+
         <!-- AI Import -->
-        <button onclick="openAiImportModal()" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-indigo-600/20 border border-indigo-500/30 transition">
+        <button onclick="openAiImportModal()" class="desktop-only flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-indigo-600/20 border border-indigo-500/30 transition">
           <svg class="icon text-indigo-200" aria-hidden="true"><use href="#i-wand-sparkles"></use></svg>
           <span class="hidden sm:inline">KI-Schnellimport</span>
           <span class="sm:hidden">KI</span>
         </button>
 
         <!-- Reports -->
-        <button onclick="openReportModal()" class="flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 shadow-sm transition" title="Tages- und Wochenbericht erstellen">
-          <svg class="icon text-emerald-600 dark:text-emerald-400" aria-hidden="true"><use href="#i-file-text"></use></svg>
+        <button onclick="openReportModal()" class="desktop-only flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 shadow-sm transition" title="Tages- und Wochenbericht erstellen">
+          <svg class="icon text-main-600 dark:text-main-400" aria-hidden="true"><use href="#i-file-text"></use></svg>
           <span class="hidden md:inline">Berichte</span>
         </button>
 
         <!-- AI Proofreading: Korrektur aus Zwischenablage übernehmen -->
-        <button onclick="applyProofreadFromClipboard()" class="flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 active:scale-95 text-indigo-700 dark:text-indigo-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-300 dark:border-indigo-700/60 shadow-sm transition" title="Von der KI korrigierte Texte (JSON) aus der Zwischenablage übernehmen">
+        <button onclick="applyProofreadFromClipboard()" class="desktop-only flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 active:scale-95 text-indigo-700 dark:text-indigo-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-300 dark:border-indigo-700/60 shadow-sm transition" title="Von der KI korrigierte Texte (JSON) aus der Zwischenablage übernehmen">
           <svg class="icon" aria-hidden="true"><use href="#i-spell-check"></use></svg>
           <span class="hidden md:inline">KI-Korrektur</span>
         </button>
@@ -84,9 +105,9 @@
               <span class="text-[10px] text-slate-400 dark:text-slate-500">Zuordnung später · landet im Eingang</span>
             </div>
             <input type="text" id="quickTitle" required placeholder="Titel der Aufgabe *" autocomplete="off"
-                   class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition" />
+                   class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition" />
             <textarea id="quickNotes" rows="2" placeholder="Beschreibung (optional) – Enter speichert, Umschalt+Enter neue Zeile" autocomplete="off"
-                      class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition resize-none custom-scroll"></textarea>
+                      class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition resize-none custom-scroll"></textarea>
             <div class="flex items-center justify-between gap-2">
               <button type="button" id="btnInboxFilter" onclick="toggleInboxFilter()" class="hidden px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5 border transition" title="Nur schnell erfasste, noch nicht zugeordnete Aufgaben anzeigen">
                 <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg> <span id="inboxCountLabel">0 im Eingang</span>
@@ -99,7 +120,7 @@
         </div>
 
         <!-- Add Task -->
-        <button onclick="openTaskModal()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-emerald-600/25 transition">
+        <button id="btnNewTask" onclick="openTaskModal()" aria-label="Neue Aufgabe" class="flex items-center gap-1.5 bg-accent hover:bg-accent-hover active:scale-95 text-on-accent px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-accent/25 transition">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
           <span>Neue Aufgabe</span>
         </button>
@@ -109,35 +130,51 @@
           <button onclick="toggleMenu()" id="menuButton" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition" aria-label="Optionen">
             <svg class="icon px-0.5" aria-hidden="true"><use href="#i-ellipsis-vertical"></use></svg>
           </button>
-          <div id="dropdownMenu" class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 py-1.5 text-xs text-slate-700 dark:text-slate-300">
+          <div id="dropdownMenu" class="hidden absolute right-0 mt-2 w-64 max-h-[calc(100vh-72px)] overflow-y-auto custom-scroll rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 py-1.5 text-xs text-slate-700 dark:text-slate-300">
             <div class="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800" id="dropdownWorkspaceTitle">
               Workspace: default
             </div>
             <div id="projectMenu" class="hidden border-b border-slate-100 dark:border-slate-800 pb-1 mb-1">
               <div class="px-3.5 pt-1.5 pb-1 text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Projekte</div>
+              <button onclick="toggleMenu(); switchView('projects')" class="w-full text-left px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+                <svg class="icon w-4" aria-hidden="true"><use href="#i-layers"></use></svg> Alle Projekte im Gantt
+              </button>
               <div id="projectMenuList" class="max-h-48 overflow-y-auto custom-scroll"></div>
               <button onclick="deleteProject(currentWorkspace.projectName)" class="w-full text-left px-3.5 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
                 <svg class="icon w-4" aria-hidden="true"><use href="#i-trash-2"></use></svg> Dieses Projekt löschen …
               </button>
-              <button onclick="createProject()" class="w-full text-left px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400">
+              <button onclick="createProject()" class="w-full text-left px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-main-700 dark:text-main-400">
                 <svg class="icon w-4" aria-hidden="true"><use href="#i-plus"></use></svg> Neues Projekt …
               </button>
             </div>
             <button onclick="exportJSON()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
               <svg class="icon text-teal-600 dark:text-teal-400 w-4" aria-hidden="true"><use href="#i-file-code"></use></svg> Export als JSON
             </button>
-            <button onclick="exportCSV()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
-              <svg class="icon text-emerald-600 dark:text-emerald-400 w-4" aria-hidden="true"><use href="#i-file-spreadsheet"></use></svg> Export als CSV
+            <button onclick="exportCSV()" class="desktop-only w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <svg class="icon text-main-600 dark:text-main-400 w-4" aria-hidden="true"><use href="#i-file-spreadsheet"></use></svg> Export als CSV
+            </button>
+            <button onclick="exportGanttPdf()" class="desktop-only w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5" title="Gefilterte Aufgaben als Terminplan, A4 quer (Strg+P)">
+              <svg class="icon text-rose-600 dark:text-rose-400 w-4" aria-hidden="true"><use href="#i-file-text"></use></svg> Terminplan als PDF …
             </button>
             <label class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
               <svg class="icon text-blue-600 dark:text-blue-400 w-4" aria-hidden="true"><use href="#i-file-input"></use></svg> Backup importieren
               <input type="file" id="fileImportInput" accept=".json" class="hidden" onchange="importJSON(event)" />
             </label>
+            <button id="syncMenuButton" onclick="openSyncModal()" class="hidden w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <svg class="icon text-sky-600 dark:text-sky-400 w-4" aria-hidden="true"><use href="#i-cloud"></use></svg> Abgleich mit OneDrive …
+            </button>
+            <button onclick="openBackupModal()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <svg class="icon text-amber-600 dark:text-amber-400 w-4" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg> Sicherungen &amp; Papierkorb …
+            </button>
             <div class="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
-            <button onclick="copyProofreadForFilteredTasks()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5" title="Prompt + JSON aller aktuell gefilterten Aufgaben für die KI-Rechtschreibprüfung kopieren">
+            <button onclick="setBaseline()" class="desktop-only w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5" title="Heutige Termine als Soll übernehmen – spätere Verschiebungen werden als Abweichung angezeigt">
+              <svg class="icon text-slate-500 dark:text-slate-400 w-4" aria-hidden="true"><use href="#i-chart-gantt"></use></svg> Plan festschreiben (Soll)
+            </button>
+            <div class="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
+            <button onclick="copyProofreadForFilteredTasks()" class="desktop-only w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5" title="Prompt + JSON aller aktuell gefilterten Aufgaben für die KI-Rechtschreibprüfung kopieren">
               <svg class="icon text-indigo-600 dark:text-indigo-400 w-4" aria-hidden="true"><use href="#i-spell-check"></use></svg> Gefilterte Texte von KI prüfen lassen
             </button>
-            <button onclick="applyProofreadFromClipboard()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+            <button onclick="applyProofreadFromClipboard()" class="desktop-only w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
               <svg class="icon text-indigo-600 dark:text-indigo-400 w-4" aria-hidden="true"><use href="#i-clipboard-paste"></use></svg> KI-Korrektur übernehmen
             </button>
             <div class="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
@@ -145,29 +182,48 @@
               <svg id="themeToggleIcon" class="icon w-4 text-amber-400" aria-hidden="true"><use href="#i-sun"></use></svg>
               <span id="themeToggleLabel">Hellmodus</span>
             </button>
-            <label class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer" title="Nicht erledigte Aufgaben, deren Enddatum heute oder früher liegt, auf den nächsten Arbeitstag verlängern (Meilensteine ausgenommen)">
-              <input type="checkbox" id="autoExtendToggle" onchange="setAutoExtendEnabled(this.checked)" class="accent-emerald-600 w-4" />
+            <button id="colorsToggleBtn" onclick="toggleColors()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5" title="Zwischen den beiden Farbthemen wechseln">
+              <svg class="icon w-4 text-accent" aria-hidden="true"><use href="#i-palette"></use></svg>
+              <span id="colorsToggleLabel">Farben: Grün</span>
+            </button>
+            <label class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer" title="Nicht erledigte Aufgaben, deren Enddatum heute oder früher liegt, auf morgen verlängern (Meilensteine ausgenommen)">
+              <input type="checkbox" id="autoExtendToggle" onchange="setAutoExtendEnabled(this.checked)" class="accent-main-600 w-4" />
               Überfällige automatisch verlängern
             </label>
             <div class="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
-            <button onclick="resetToSampleData()" class="w-full text-left px-3.5 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5">
+            <button onclick="resetToSampleData()" class="desktop-only w-full text-left px-3.5 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5">
               <svg class="icon w-4" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg> Demodaten für dieses Projekt
             </button>
+            <button id="updateMenuButton" onclick="toggleMenu(); checkForUpdate()" class="hidden w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <svg class="icon text-main-600 dark:text-main-400 w-4" aria-hidden="true"><use href="#i-download"></use></svg> Nach Updates suchen
+            </button>
+            <div id="appVersion" class="px-3.5 py-1.5 text-[11px] text-slate-500 dark:text-slate-400"></div>
           </div>
         </div>
       </div>
     </div>
   </header>
 
+  <!-- Neue Version (js/updates.js) -->
+  <div id="updateBanner" class="hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-2 flex items-center gap-3 text-sm flex-shrink-0" role="status">
+    <svg class="icon text-accent flex-shrink-0" aria-hidden="true"><use href="#i-download"></use></svg>
+    <div class="flex-1 min-w-0">
+      <div id="updateTitle" class="font-semibold text-slate-900 dark:text-white"></div>
+      <div id="updateDetail" class="text-xs text-slate-600 dark:text-slate-300"></div>
+    </div>
+    <button id="btnUpdateLater" onclick="dismissUpdate()" class="flex-shrink-0 px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Später</button>
+    <button id="btnUpdateInstall" onclick="installUpdate()" class="flex-shrink-0 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold transition">Installieren</button>
+  </div>
+
   <!-- Interactive Linking Banner -->
-  <div id="dependencyLinkingBanner" class="hidden bg-emerald-600 dark:bg-emerald-700 text-white px-4 lg:px-6 py-2 text-xs sm:text-sm font-medium shadow-md flex items-center justify-between z-40 transition-all border-b border-emerald-500/40 flex-shrink-0">
+  <div id="dependencyLinkingBanner" class="hidden bg-main-600 dark:bg-main-700 text-white px-4 lg:px-6 py-2 text-xs sm:text-sm font-medium shadow-md flex items-center justify-between z-40 transition-all border-b border-main-500/40 flex-shrink-0">
     <div class="flex items-center gap-2.5 truncate pr-2">
       <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping flex-shrink-0"></span>
       <span class="truncate">
         <strong>Verknüpfungsmodus aktiv:</strong> Klicke auf die <strong>Nachfolger-Aufgabe</strong>, die nach 
         <span id="linkingSourceTaskName" class="font-bold underline underline-offset-2 px-1"></span> starten soll.
       </span>
-      <span class="hidden md:inline text-emerald-100 text-xs flex-shrink-0">(ESC zum Abbrechen)</span>
+      <span class="hidden md:inline text-main-100 text-xs flex-shrink-0">(ESC zum Abbrechen)</span>
     </div>
     <button onclick="cancelDependencyLinking()" class="bg-black/25 hover:bg-black/40 text-white px-3 py-1 rounded-lg text-xs font-semibold transition active:scale-95 flex items-center gap-1.5 shadow-sm flex-shrink-0">
       <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Abbrechen
@@ -178,12 +234,14 @@
   <main class="flex-1 w-full px-3 lg:px-6 py-3 flex flex-col gap-3 min-h-0 overflow-hidden">
     <!-- Eingeklappte Kurzfassung von Kennzahlen & Filtern -->
     <div id="overviewCollapsedBar" class="hidden bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs shadow-xs flex-shrink-0">
-      <button onclick="setOverviewCollapsed(false)" class="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 transition" title="Kennzahlen und Filter einblenden">
-        <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg> Kennzahlen &amp; Filter
+      <button id="btnOverviewExpand" onclick="setOverviewCollapsed(!isOverviewCollapsed())" class="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-main-700 dark:hover:text-main-400 transition" title="Kennzahlen und Filter einblenden">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg> <span class="desktop-only">Kennzahlen &amp; Filter</span><span class="mobile-only">Filter</span>
       </button>
       <div id="overviewSummary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-500 dark:text-slate-400"></div>
+      <!-- nur Android-App -->
+      <button id="btnOnlyOpen" onclick="toggleOnlyOpen()" aria-pressed="false" class="mobile-only ml-auto flex-shrink-0 px-3 py-1.5 rounded-lg font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">Nur offene</button>
       <div id="overviewActiveFilters" class="hidden ml-auto flex items-center gap-1.5">
-        <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold flex items-center gap-1">
+        <span class="px-2 py-0.5 rounded-full bg-main-500/10 text-main-700 dark:text-main-300 border border-main-500/30 font-semibold flex items-center gap-1">
           <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-funnel-x"></use></svg> <span id="overviewFilterCount">0 Filter aktiv</span>
         </span>
         <button onclick="resetFilters()" class="px-2 py-0.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition" title="Alle Filter zurücksetzen">zurücksetzen</button>
@@ -236,10 +294,10 @@
       <div class="col-span-2 sm:col-span-4 lg:col-span-1 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xs">
         <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
           <span>Ø Fortschritt</span>
-          <span id="statPercentText" class="font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">0%</span>
+          <span id="statPercentText" class="font-bold text-main-600 dark:text-main-400 text-xs sm:text-sm">0%</span>
         </div>
         <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 my-1 overflow-hidden border border-slate-200 dark:border-slate-700/50">
-          <div id="statProgressBar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+          <div id="statProgressBar" class="bg-gradient-to-r from-main-500 to-teal-400 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
         <div class="text-[10px] text-slate-500 dark:text-slate-500 flex justify-between">
           <span id="statProgressRatio">0 / 0 fertig</span>
@@ -253,12 +311,12 @@
       <div class="min-w-[200px] flex-1 relative">
         <svg class="icon absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-xs" aria-hidden="true"><use href="#i-search"></use></svg>
         <input type="text" id="filterSearch" oninput="applyFilters()" placeholder="Suchen nach Titel, Gruppe, Verantwortlichem, Notizen …" 
-               class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition" />
+               class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-main-500 focus:ring-1 focus:ring-main-500 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none transition" />
       </div>
 
       <div class="min-w-[140px] flex items-center gap-1.5">
         <svg class="icon text-slate-400 dark:text-slate-500 text-xs" title="Gruppieren nach" aria-hidden="true"><use href="#i-group"></use></svg>
-        <select id="groupBySelect" onchange="setGroupBy(this.value)" title="Aufgaben gruppieren nach" class="w-full px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800/60 focus:border-emerald-500 text-xs text-emerald-800 dark:text-emerald-300 font-medium outline-none transition">
+        <select id="groupBySelect" onchange="setGroupBy(this.value)" title="Aufgaben gruppieren nach" class="w-full px-2.5 py-1.5 rounded-lg bg-main-50 dark:bg-main-950/30 border border-main-300 dark:border-main-800/60 focus:border-main-500 text-xs text-main-800 dark:text-main-300 font-medium outline-none transition">
           <option value="group">Gruppiert: Gruppe</option>
           <option value="phase">Gruppiert: Phase</option>
           <option value="status">Gruppiert: Status</option>
@@ -267,13 +325,13 @@
       </div>
 
       <div class="min-w-[130px]">
-        <select id="filterGroup" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-emerald-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
+        <select id="filterGroup" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-main-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
           <option value="ALL">Alle Gruppen</option>
         </select>
       </div>
 
       <div class="min-w-[130px]">
-        <select id="filterPhase" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-emerald-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
+        <select id="filterPhase" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-main-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
           <option value="ALL">Alle Phasen</option>
           <option value="Konzept">Konzept</option>
           <option value="Vorbereitung">Vorbereitung</option>
@@ -285,7 +343,7 @@
       </div>
 
       <div class="min-w-[120px]">
-        <select id="filterPriority" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-emerald-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
+        <select id="filterPriority" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-main-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
           <option value="ALL">Alle Prioritäten</option>
           <option value="Hoch">Hoch</option>
           <option value="Mittel">Mittel</option>
@@ -294,7 +352,7 @@
       </div>
 
       <div class="min-w-[120px]">
-        <select id="filterStatus" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#030712] border border-slate-200 dark:border-slate-800 focus:border-emerald-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
+        <select id="filterStatus" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-page border border-slate-200 dark:border-slate-800 focus:border-main-500 text-xs text-slate-700 dark:text-slate-300 outline-none transition">
           <option value="ALL">Alle Status</option>
           <option value="Offen">Offen / Backlog</option>
           <option value="In Arbeit">In Arbeit</option>
@@ -316,35 +374,43 @@
       </button>
     </section>
 
+    <!-- Liste nach Fälligkeit (nur Android-App, dort die Startansicht) -->
+    <section id="listView" class="hidden flex-1 w-full min-h-0 overflow-y-auto custom-scroll">
+      <div id="listContent"></div>
+    </section>
+
     <!-- VIEW 1: FULL-SCREEN GANTT CHART 2D (DEFAULT ACTIVE VIEW) -->
-    <section id="ganttView" class="flex-1 w-full bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col shadow-xs dark:shadow-xl overflow-hidden min-h-0">
+    <section id="ganttView" class="flex-1 w-full bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col shadow-xs dark:shadow-xl overflow-hidden min-h-0">
       <!-- Gantt Control Bar -->
-      <div class="p-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#030712]/90 flex flex-wrap items-center justify-between gap-2.5 text-xs flex-shrink-0">
+      <div class="p-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-page/90 flex flex-wrap items-center justify-between gap-2.5 text-xs flex-shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-slate-600 dark:text-slate-400 font-medium">Zeitskala:</span>
-          <div class="bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center" title="Zoom: Strg/⌘ + Mausrad über der Zeitleiste">
-            <button onclick="zoomGantt(1 / 1.4)" class="w-7 py-1 rounded text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition" title="Rauszoomen – mehr Zeitraum anzeigen"><svg class="icon text-[11px]" aria-hidden="true"><use href="#i-zoom-out"></use></svg></button>
-            <button onclick="setGanttZoom('day')" id="ganttZoomDay" data-zoom-preset class="px-2 py-1 rounded transition">Tage</button>
-            <button onclick="setGanttZoom('week')" id="ganttZoomWeek" data-zoom-preset class="px-2 py-1 rounded transition">Wochen</button>
-            <button onclick="setGanttZoom('month')" id="ganttZoomMonth" data-zoom-preset class="px-2 py-1 rounded transition">Monate</button>
-            <button onclick="setGanttZoom('quarter')" id="ganttZoomQuarter" data-zoom-preset class="px-2 py-1 rounded transition">Quartal</button>
-            <button onclick="setGanttZoom('year')" id="ganttZoomYear" data-zoom-preset class="px-2 py-1 rounded transition">Jahr</button>
-            <button onclick="zoomGantt(1.4)" class="w-7 py-1 rounded text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition" title="Reinzoomen – weniger Zeitraum, mehr Details"><svg class="icon text-[11px]" aria-hidden="true"><use href="#i-zoom-in"></use></svg></button>
+          <span class="desktop-only text-slate-600 dark:text-slate-400 font-medium">Zeitskala:</span>
+          <div class="bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center" title="Zoom: Mausrad über der Zeitleiste · Umschalt + Mausrad: seitwärts · Mausrad über der Aufgabenliste: auf und ab">
+            <button onclick="zoomGantt(1 / 1.4)" class="desktop-only w-7 py-1 rounded text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition" title="Rauszoomen – mehr Zeitraum anzeigen"><svg class="icon text-[11px]" aria-hidden="true"><use href="#i-zoom-out"></use></svg></button>
+            <button onclick="setGanttZoom('day')" data-zoom-preset="day" class="px-2 py-1 rounded transition">Tage</button>
+            <button onclick="setGanttZoom('week')" data-zoom-preset="week" class="px-2 py-1 rounded transition">Wochen</button>
+            <button onclick="setGanttZoom('month')" data-zoom-preset="month" class="px-2 py-1 rounded transition">Monate</button>
+            <button onclick="setGanttZoom('quarter')" data-zoom-preset="quarter" class="px-2 py-1 rounded transition">Quartal</button>
+            <button onclick="setGanttZoom('year')" data-zoom-preset="year" class="px-2 py-1 rounded transition">Jahr</button>
+            <button onclick="zoomGantt(1.4)" class="desktop-only w-7 py-1 rounded text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition" title="Reinzoomen – weniger Zeitraum, mehr Details"><svg class="icon text-[11px]" aria-hidden="true"><use href="#i-zoom-in"></use></svg></button>
           </div>
-          <span id="ganttZoomInfo" class="text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap" title="Sichtbarer Zeitraum"></span>
-          <button onclick="scrollGanttToToday()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs">
-            <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-locate-fixed"></use></svg> Heute fokussieren
+          <span id="ganttZoomInfo" class="desktop-only text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap" title="Sichtbarer Zeitraum"></span>
+          <button onclick="scrollGanttToToday()" class="ml-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-main-700 dark:text-main-400 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs">
+            <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-locate-fixed"></use></svg> <span class="whitespace-nowrap">Heute<span class="desktop-only"> fokussieren</span></span>
           </button>
           <button id="btnToggleAllGroups" onclick="toggleAllGroups()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs">
             <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-layers"></use></svg> <span id="btnToggleAllGroupsLabel">Alle zuklappen</span>
           </button>
+          <button id="btnBaseline" onclick="toggleBaseline()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs" title="Festgeschriebene Soll-Termine und Abweichungen anzeigen">Soll-Ist</button>
+          <button id="btnCritical" onclick="toggleCritical()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs" title="Aufgaben hervorheben, die das Projektende bestimmen">Kritischer Pfad</button>
+          <span id="planSummary" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap"></span>
           <button id="btnResolveConflicts" onclick="resolveAllConflicts()" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800/60 flex items-center gap-1.5 transition shadow-xs" title="Nachfolger so verschieben, dass sie erst nach dem Ende ihrer Vorgänger beginnen">
             <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-triangle-alert"></use></svg> <span id="conflictCountLabel">0 Konflikte</span> · auflösen
           </button>
         </div>
 
         <!-- Legend -->
-        <div class="flex items-center flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <div class="desktop-only flex items-center flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400">
           <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-blue-500 inline-block"></span> In Arbeit</div>
           <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-violet-500 inline-block"></span> Im Testen</div>
           <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-rose-500 inline-block"></span> Blockiert</div>
@@ -363,19 +429,19 @@
       <!-- Gantt Canvas Container with Full Available Height -->
       <div class="flex-1 flex overflow-hidden custom-scroll min-h-0 relative" id="ganttScrollContainer">
         <!-- Gantt Left Side: Task Names & Phasen (Draggable) -->
-        <div id="ganttLabelScroll" class="w-64 sm:w-80 flex-shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0b0f19] z-20 flex flex-col select-none overflow-y-auto custom-scroll">
-          <div class="h-12 flex-shrink-0 px-3.5 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400 text-xs flex items-center justify-between uppercase tracking-wider bg-slate-100 dark:bg-[#030712] sticky top-0 z-10">
-            <span class="flex items-center gap-1.5"><svg class="icon text-slate-400 text-[10px]" aria-hidden="true"><use href="#i-grip-vertical"></use></svg> Gruppe / Aufgabe</span>
-            <span>Fortschritt</span>
+        <div id="ganttLabelScroll" class="w-40 sm:w-80 flex-shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-panel z-20 flex flex-col select-none overflow-y-auto custom-scroll">
+          <div class="h-12 flex-shrink-0 px-3.5 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400 text-xs flex items-center justify-between uppercase tracking-wider bg-slate-100 dark:bg-page sticky top-0 z-10">
+            <span class="flex items-center gap-1.5"><svg class="desktop-only icon text-slate-400 text-[10px]" aria-hidden="true"><use href="#i-grip-vertical"></use></svg> <span><span class="desktop-only">Gruppe / Aufgabe</span><span class="mobile-only">Stand</span></span></span>
+            <span class="desktop-only">Fortschritt</span>
           </div>
           <div id="ganttTaskLabelList" class="flex-shrink-0"></div>
         </div>
 
         <!-- Gantt Right Side: Scalable Timeline Canvas -->
-        <div class="flex-1 overflow-x-auto overflow-y-auto custom-scroll relative bg-white dark:bg-[#030712]/90" id="ganttTimelineWrapper">
+        <div class="flex-1 overflow-x-auto overflow-y-auto custom-scroll relative bg-white dark:bg-page/90" id="ganttTimelineWrapper">
           <div id="ganttInnerTimeline" class="relative min-w-full">
             <!-- Timeline Header (Dates/Weeks/Months) -->
-            <div id="ganttHeaderRow" class="h-12 sticky top-0 bg-slate-100 dark:bg-[#030712] border-b border-slate-200 dark:border-slate-800 z-10 flex"></div>
+            <div id="ganttHeaderRow" class="h-12 sticky top-0 bg-slate-100 dark:bg-page border-b border-slate-200 dark:border-slate-800 z-10 flex"></div>
 
             <!-- Grid Rows, Bars and Dependency Connectors (own stacking context below the sticky header) -->
             <div id="ganttBody" class="relative z-0">
@@ -401,6 +467,50 @@
 
             <!-- Dynamic Today Line -->
             <div id="ganttTodayIndicator" class="hidden absolute top-0 bottom-0 w-[2px] bg-red-500 z-15 pointer-events-none shadow-[0_0_8px_rgba(239,68,68,0.8)]">
+              <span class="absolute -top-0 -left-6 bg-red-600 text-white font-bold text-[9px] px-1.5 py-0.5 rounded shadow">Heute</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alle Projekte auf einer Zeitachse, nur lesend (js/projects.js) -->
+    <section id="projectsView" class="hidden flex-1 w-full bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col shadow-xs dark:shadow-xl overflow-hidden min-h-0">
+      <div class="p-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-page/90 flex flex-wrap items-center justify-between gap-2.5 text-xs flex-shrink-0">
+        <div class="flex items-center flex-wrap gap-2">
+          <div class="bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center" title="Zoom: Mausrad über der Zeitleiste · Umschalt + Mausrad: seitwärts">
+            <button onclick="setProjectsZoom(ZOOM_PRESETS.day)" data-zoom-preset="day" class="px-2 py-1 rounded transition">Tage</button>
+            <button onclick="setProjectsZoom(ZOOM_PRESETS.week)" data-zoom-preset="week" class="px-2 py-1 rounded transition">Wochen</button>
+            <button onclick="setProjectsZoom(ZOOM_PRESETS.month)" data-zoom-preset="month" class="px-2 py-1 rounded transition">Monate</button>
+            <button onclick="setProjectsZoom(ZOOM_PRESETS.quarter)" data-zoom-preset="quarter" class="px-2 py-1 rounded transition">Quartal</button>
+            <button onclick="setProjectsZoom(ZOOM_PRESETS.year)" data-zoom-preset="year" class="px-2 py-1 rounded transition">Jahr</button>
+          </div>
+          <button onclick="scrollTimelineToToday('projects')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-main-700 dark:text-main-400 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition shadow-xs">
+            <svg class="icon text-[10px]" aria-hidden="true"><use href="#i-locate-fixed"></use></svg> Heute
+          </button>
+          <div id="projectsFilter" class="flex items-center gap-1.5" role="group" aria-label="Nur bestimmte Aufgaben zeigen"></div>
+        </div>
+        <div class="desktop-only flex items-center flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-blue-500 inline-block"></span> In Arbeit</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-violet-500 inline-block"></span> Im Testen</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-rose-500 inline-block"></span> Blockiert</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-emerald-500 inline-block"></span> Erledigt</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-slate-400 dark:bg-slate-600 inline-block"></span> Offen</div>
+        </div>
+      </div>
+      <div class="flex-1 flex overflow-hidden min-h-0 relative">
+        <div id="projectsLabelScroll" class="w-40 sm:w-80 flex-shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-panel z-20 flex flex-col select-none overflow-y-auto custom-scroll">
+          <div class="h-12 flex-shrink-0 px-3.5 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400 text-xs flex items-center justify-between uppercase tracking-wider bg-slate-100 dark:bg-page sticky top-0 z-10">
+            <span><span class="desktop-only">Projekt / Aufgabe</span><span class="mobile-only">Stand</span></span>
+            <span class="desktop-only">Fortschritt</span>
+          </div>
+          <div id="projectsLabelList" class="flex-shrink-0"></div>
+        </div>
+        <div id="projectsTimelineWrapper" class="flex-1 overflow-x-auto overflow-y-auto custom-scroll relative bg-white dark:bg-page/90">
+          <div id="projectsInnerTimeline" class="relative min-w-full">
+            <div id="projectsHeaderRow" class="h-12 sticky top-0 bg-slate-100 dark:bg-page border-b border-slate-200 dark:border-slate-800 z-10 flex"></div>
+            <div id="projectsBodyRows" class="relative z-0"></div>
+            <div id="projectsTodayIndicator" class="hidden absolute top-0 bottom-0 w-[2px] bg-red-500 z-15 pointer-events-none shadow-[0_0_8px_rgba(239,68,68,0.8)]">
               <span class="absolute -top-0 -left-6 bg-red-600 text-white font-bold text-[9px] px-1.5 py-0.5 rounded shadow">Heute</span>
             </div>
           </div>
@@ -477,10 +587,10 @@
     </section>
 
     <!-- VIEW 3: FULL-WIDTH TABLE VIEW -->
-    <section id="tableView" class="hidden flex-1 w-full bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-xs dark:shadow-xl min-h-0">
+    <section id="tableView" class="hidden flex-1 w-full bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-xs dark:shadow-xl min-h-0">
       <div class="overflow-x-auto overflow-y-auto custom-scroll flex-1">
         <table class="w-full text-left text-xs sm:text-sm text-slate-700 dark:text-slate-300 border-collapse">
-          <thead class="bg-slate-100/80 dark:bg-[#030712] text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10">
+          <thead class="bg-slate-100/80 dark:bg-page text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10">
             <tr>
               <th scope="col" class="py-3 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white" onclick="sortTable('title')">
                 Aufgabe / Arbeitspaket <svg id="sortIcon_title" class="icon ml-1" aria-hidden="true"><use href="#i-arrow-up-down"></use></svg>
@@ -505,7 +615,7 @@
               <th scope="col" class="py-3 px-4 text-right">Aktionen</th>
             </tr>
           </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 bg-white dark:bg-[#0b0f19]"></tbody>
+          <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 bg-white dark:bg-panel"></tbody>
         </table>
       </div>
       <div id="tableEmptyState" class="hidden p-8 text-center text-slate-400 dark:text-slate-500 text-sm">
@@ -519,121 +629,144 @@
   <div id="taskModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden transform transition-all">
       <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-        <h3 id="modalTitle" class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <svg class="icon text-emerald-500 dark:text-emerald-400" aria-hidden="true"><use href="#i-square-pen"></use></svg> Neue Aufgabe erstellen
+        <h3 id="modalTitle" class="min-w-0 text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <svg class="icon text-main-500 dark:text-main-400" aria-hidden="true"><use href="#i-square-pen"></use></svg> Neue Aufgabe erstellen
         </h3>
-        <button onclick="closeTaskModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
-          <svg class="icon text-lg" aria-hidden="true"><use href="#i-x"></use></svg>
-        </button>
       </div>
 
-      <form id="taskForm" onsubmit="handleTaskSubmit(event)" class="p-5 space-y-4 text-xs sm:text-sm">
-        <input type="hidden" id="taskId" />
-
-        <!-- Title -->
-        <div>
+      <form id="taskForm" onsubmit="handleTaskSubmit(event)" class="p-5 flex flex-col gap-4 text-xs sm:text-sm">
+        <!-- Titel: steht beim Bearbeiten in der Kopfzeile, das Feld wandert zu "Weitere Angaben" (setTaskFormView) -->
+        <div id="taskFormTitle">
           <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Aufgabentitel / Arbeitspaket *</label>
           <input type="text" id="taskTitle" required placeholder="z. B. Klopfer-Zyklus testen"
-                 class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+                 class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 focus:ring-1 focus:ring-main-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
         </div>
 
-        <!-- Group & Owner -->
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-3.5">
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center gap-1.5"><svg class="icon text-emerald-500" aria-hidden="true"><use href="#i-group"></use></svg> Gruppe / Baugruppe</label>
-            <input type="text" id="taskGroup" list="groupOptions" placeholder="z. B. FG14, FG15, Roboter 4 …"
-                   class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
-            <datalist id="groupOptions"></datalist>
+        <!-- Was sich ständig ändert: beim Bearbeiten immer sichtbar -->
+        <div id="taskFormCommon" class="space-y-4">
+          <!-- Next Action -->
+          <div id="taskNextField">
+            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nächster konkreter Schritt</label>
+            <input type="text" id="taskNextAction" placeholder="Was ist der unmittelbare nächste Handgriff?"
+                   class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
           </div>
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center gap-1.5"><svg class="icon text-emerald-500" aria-hidden="true"><use href="#i-user"></use></svg> Verantwortlich</label>
-            <input type="text" id="taskOwner" list="ownerOptions" placeholder="z. B. OSO"
-                   class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
-            <datalist id="ownerOptions"></datalist>
-          </div>
-        </div>
 
-        <!-- Phase & Priority Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Kategorie / Phase</label>
-            <select id="taskPhase" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 outline-none">
-              <option value="">– keine Phase –</option>
-              <option value="Konzept">Konzept</option>
-              <option value="Vorbereitung">Vorbereitung</option>
-              <option value="Umsetzung">Umsetzung</option>
-              <option value="Schnittstellen">Schnittstellen</option>
-              <option value="Inbetriebnahme">Inbetriebnahme</option>
-              <option value="Doku">Doku</option>
-            </select>
+          <!-- Notes -->
+          <div id="taskNotesField">
+            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Notizen & Details / Blocker</label>
+            <textarea id="taskNotes" rows="4" placeholder="Wichtige Hinweise, Links oder Blockergründe..."
+                      class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none resize-none"></textarea>
           </div>
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Priorität</label>
-            <select id="taskPriority" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 outline-none">
-              <option value="Hoch">Hoch</option>
-              <option value="Mittel" selected>Mittel</option>
-              <option value="Niedrig">Niedrig</option>
-            </select>
-          </div>
-        </div>
 
-        <!-- Status & Progress Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Status</label>
-            <select id="taskStatus" onchange="syncStatusProgress()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 outline-none">
-              <option value="Offen">Offen / Backlog</option>
-              <option value="In Arbeit">In Arbeit</option>
-              <option value="Im Testen">Im Testen</option>
-              <option value="Blockiert">Blockiert</option>
-              <option value="Erledigt">Erledigt</option>
-              <option value="Abgebrochen">Abgebrochen</option>
-            </select>
-          </div>
-          <div>
-            <div class="flex justify-between items-center mb-1">
-              <label class="text-slate-700 dark:text-slate-300 font-medium">Fortschritt (%)</label>
-              <span id="progressValueText" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">0%</span>
+          <!-- Progress & Status Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="text-slate-700 dark:text-slate-300 font-medium">Fortschritt (%)</label>
+                <span id="progressValueText" class="text-xs font-semibold text-main-600 dark:text-main-400">0%</span>
+              </div>
+              <input type="range" id="taskProgress" min="0" max="100" step="5" value="0" oninput="updateProgressDisplay(this.value)"
+                     class="w-full h-2 bg-slate-200 dark:bg-slate-950 rounded-lg appearance-none cursor-pointer accent-main-500 border border-slate-300 dark:border-slate-800 mt-2" />
             </div>
-            <input type="range" id="taskProgress" min="0" max="100" step="5" value="0" oninput="updateProgressDisplay(this.value)"
-                   class="w-full h-2 bg-slate-200 dark:bg-slate-950 rounded-lg appearance-none cursor-pointer accent-emerald-500 border border-slate-300 dark:border-slate-800 mt-2" />
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Status</label>
+              <select id="taskStatus" onchange="syncStatusProgress()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 outline-none">
+                <option value="Offen">Offen / Backlog</option>
+                <option value="In Arbeit">In Arbeit</option>
+                <option value="Im Testen">Im Testen</option>
+                <option value="Blockiert">Blockiert</option>
+                <option value="Erledigt">Erledigt</option>
+                <option value="Abgebrochen">Abgebrochen</option>
+              </select>
+            </div>
           </div>
+
+          <!-- Klappt den Rest auf und zu -->
+          <button type="button" id="btnTaskDetails" onclick="toggleTaskDetails()" aria-expanded="false" aria-controls="taskFormDetails" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-950 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-800 text-left flex items-center gap-3 transition">
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium text-slate-700 dark:text-slate-300">Weitere Angaben</span>
+              <span id="taskDetailsSummary" class="block truncate text-xs text-slate-500 dark:text-slate-400"></span>
+            </span>
+            <svg class="icon text-slate-400" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </button>
         </div>
 
-        <!-- Date Range -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Startdatum *</label>
-            <input type="date" id="taskStartDate" required onclick="openNativeDatePicker(this)"
-                   class="date-input w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 outline-none cursor-pointer" />
+        <!-- Was meist nur einmal eingetragen wird: beim Bearbeiten zugeklappt -->
+        <div id="taskFormDetails" class="space-y-4">
+          <!-- Group & Owner -->
+          <div id="taskGroupRow" class="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-3.5">
+            <div id="taskGroupField">
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center gap-1.5"><svg class="icon text-main-500" aria-hidden="true"><use href="#i-group"></use></svg> Gruppe / Baugruppe</label>
+              <input type="text" id="taskGroup" list="groupOptions" placeholder="z. B. FG14, FG15, Roboter 4 …"
+                     class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 focus:ring-1 focus:ring-main-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+              <datalist id="groupOptions"></datalist>
+            </div>
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center gap-1.5"><svg class="icon text-main-500" aria-hidden="true"><use href="#i-user"></use></svg> Verantwortlich</label>
+              <input type="text" id="taskOwner" list="ownerOptions" placeholder="z. B. OSO"
+                     class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 focus:ring-1 focus:ring-main-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+              <datalist id="ownerOptions"></datalist>
+            </div>
           </div>
-          <div>
-            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Enddatum / Frist *</label>
-            <input type="date" id="taskEndDate" required onclick="openNativeDatePicker(this)"
-                   class="date-input w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 outline-none cursor-pointer" />
+
+          <!-- Phase & Priority Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Kategorie / Phase</label>
+              <select id="taskPhase" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 outline-none">
+                <option value="">– keine Phase –</option>
+                <option value="Konzept">Konzept</option>
+                <option value="Vorbereitung">Vorbereitung</option>
+                <option value="Umsetzung">Umsetzung</option>
+                <option value="Schnittstellen">Schnittstellen</option>
+                <option value="Inbetriebnahme">Inbetriebnahme</option>
+                <option value="Doku">Doku</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Priorität</label>
+              <select id="taskPriority" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 outline-none">
+                <option value="Hoch">Hoch</option>
+                <option value="Mittel" selected>Mittel</option>
+                <option value="Niedrig">Niedrig</option>
+              </select>
+            </div>
           </div>
-        </div>
-        <label class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer w-max">
-          <input type="checkbox" id="taskMilestone" class="accent-amber-500" />
-          <span class="w-2.5 h-2.5 rotate-45 bg-amber-500 inline-block"></span> Meilenstein (wird am Enddatum als Raute angezeigt)
-        </label>
 
-        <!-- Next Action -->
-        <div>
-          <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nächster konkreter Schritt</label>
-          <input type="text" id="taskNextAction" placeholder="Was ist der unmittelbare nächste Handgriff?"
-                 class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+          <!-- Date Range -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Startdatum *</label>
+              <input type="date" id="taskStartDate" required onclick="openNativeDatePicker(this)"
+                     class="date-input w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 outline-none cursor-pointer" />
+            </div>
+            <div>
+              <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Enddatum / Frist *</label>
+              <input type="date" id="taskEndDate" required onclick="openNativeDatePicker(this)"
+                     class="date-input w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-main-500 text-slate-900 dark:text-slate-100 outline-none cursor-pointer" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="taskMilestone" class="accent-amber-500" />
+            <span class="w-2.5 h-2.5 rotate-45 bg-amber-500 inline-block"></span> Meilenstein (wird am Enddatum als Raute angezeigt)
+          </label>
         </div>
 
-        <!-- Notes -->
-        <div>
-          <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Notizen & Details / Blocker</label>
-          <textarea id="taskNotes" rows="2" placeholder="Wichtige Hinweise, Links oder Blockergründe..."
-                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none resize-none"></textarea>
+        <!-- Anhänge (js/attachments.js) -->
+        <div id="taskFormAttachments" class="space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="flex-1 text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1.5">
+              <svg class="icon text-main-500" aria-hidden="true"><use href="#i-paperclip"></use></svg> Anhänge <span id="taskAttachmentCount"></span>
+              <span id="taskAttachmentBusy" class="hidden"><svg class="icon text-slate-400 animate-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg></span>
+            </span>
+            <button type="button" onclick="pickAttachments('camera')" class="attachment-add mobile-only"><svg class="icon" aria-hidden="true"><use href="#i-camera"></use></svg> Foto</button>
+            <button type="button" onclick="pickAttachments('file')" class="attachment-add" title="Bilder, PDFs, PowerPoints … auswählen oder auf dieses Fenster ziehen"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Datei</button>
+          </div>
+          <ul id="taskAttachmentList" class="hidden space-y-1.5"></ul>
         </div>
 
         <!-- KI-Rechtschreibprüfung -->
-        <div class="bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/50 rounded-xl p-3 space-y-2">
+        <div id="taskFormProofread" class="bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/50 rounded-xl p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-semibold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5 text-xs">
               <svg class="icon" aria-hidden="true"><use href="#i-spell-check"></use></svg> KI-Rechtschreibprüfung
@@ -647,17 +780,14 @@
               </button>
             </div>
           </div>
-          <label class="flex items-center gap-2 text-[11px] text-indigo-900/80 dark:text-indigo-300/80 cursor-pointer w-max">
-            <input type="checkbox" id="aiAutoCopy" onchange="setAiAutoCopy(this.checked)" class="accent-indigo-600" />
-            Beim Speichern automatisch Prüf-Prompt in die Zwischenablage kopieren
-          </label>
         </div>
 
-        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
-          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition font-medium">
+        <div id="taskFormButtons" class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+          <input type="hidden" id="taskId" />
+          <button type="button" id="btnTaskCancel" onclick="closeTaskModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition font-medium">
             Abbrechen
           </button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium shadow-md shadow-emerald-600/30 transition">
+          <button type="submit" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-medium shadow-md shadow-accent/25 transition">
             Speichern
           </button>
         </div>
@@ -670,7 +800,7 @@
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 w-full max-w-4xl h-full max-h-[94vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
       <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-950/60 flex-shrink-0">
         <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <svg class="icon text-emerald-500" aria-hidden="true"><use href="#i-file-text"></use></svg> Berichte
+          <svg class="icon text-main-500" aria-hidden="true"><use href="#i-file-text"></use></svg> Berichte
         </h3>
         <div class="bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center text-xs">
           <button id="reportTabDaily" onclick="setReportType('daily')" class="px-3 py-1 rounded flex items-center gap-1.5 transition"><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg> Tagesbericht</button>
@@ -686,11 +816,11 @@
           <button onclick="shiftReportDate(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Zurück"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
           <input type="date" id="reportDate" onchange="renderReport()" class="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 outline-none" />
           <button onclick="shiftReportDate(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Weiter"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
-          <button onclick="setReportDateToday()" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 font-medium">Heute</button>
+          <button onclick="setReportDateToday()" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-main-700 dark:text-main-400 font-medium">Heute</button>
         </div>
         <span id="reportRangeLabel" class="font-semibold text-slate-700 dark:text-slate-300"></span>
         <label class="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 cursor-pointer ml-auto">
-          <input type="checkbox" id="reportUseFilter" onchange="renderReport()" class="accent-emerald-600" /> nur aktuelle Filter
+          <input type="checkbox" id="reportUseFilter" onchange="renderReport()" class="accent-main-600" /> nur aktuelle Filter
         </label>
         <label class="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
           Zielgruppe
@@ -702,7 +832,7 @@
         </label>
       </div>
 
-      <div id="reportPreview" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-4 text-xs sm:text-sm bg-slate-50/50 dark:bg-[#030712]/60"></div>
+      <div id="reportPreview" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-4 text-xs sm:text-sm bg-slate-50/50 dark:bg-page/60"></div>
 
       <div class="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
         <div class="flex flex-wrap items-center gap-2">
@@ -804,7 +934,7 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2 text-xs uppercase tracking-wider">
-              <svg class="icon text-emerald-500 dark:text-emerald-400" aria-hidden="true"><use href="#i-file-code"></use></svg> Schritt 2: JSON-Antwort der KI hier einfügen
+              <svg class="icon text-main-500 dark:text-main-400" aria-hidden="true"><use href="#i-file-code"></use></svg> Schritt 2: JSON-Antwort der KI hier einfügen
             </span>
             <button type="button" onclick="pasteSampleToInput()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-2">
               Musterbeispiel einfügen
@@ -832,7 +962,7 @@
         <button type="button" onclick="closeAiImportModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition font-medium text-xs">
           Schließen
         </button>
-        <button type="button" onclick="processAiJsonImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium shadow-md shadow-emerald-600/30 transition text-xs flex items-center gap-1.5 active:scale-95">
+        <button type="button" onclick="processAiJsonImport()" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-medium shadow-md shadow-accent/25 transition text-xs flex items-center gap-1.5 active:scale-95">
           <svg class="icon" aria-hidden="true"><use href="#i-circle-check"></use></svg>
           <span>Einträge ins Board übernehmen</span>
         </button>
@@ -840,7 +970,80 @@
     </div>
   </div>
 
+  <!-- MODAL: Sicherungen & Papierkorb -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><svg class="icon text-main-500 w-4" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg> Sicherungen &amp; Papierkorb</h3>
+        <button onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition" aria-label="Schließen"><svg class="icon text-lg" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="p-5 space-y-3 text-xs overflow-y-auto custom-scroll text-slate-700 dark:text-slate-300">
+        <div id="backupDamaged" class="hidden rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 space-y-2 text-rose-700 dark:text-rose-300">
+          <p><b>Die Datendatei dieses Projekts ist beschädigt.</b> Es wurde nichts überschrieben. Bitte wähle den Stand, mit dem es weitergehen soll.</p>
+          <button onclick="startEmptyAfterDamage()" class="underline">Ohne Aufgaben neu beginnen</button>
+          <p id="backupOtherProjects"></p>
+        </div>
+        <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500">Sicherungen dieses Projekts</div>
+        <div id="backupList" class="space-y-1.5"></div>
+        <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500 pt-2">Gelöschte Projekte</div>
+        <div id="trashList" class="space-y-1.5"></div>
+        <div class="desktop-only space-y-1.5 pt-2">
+          <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500">Nicht mehr verwendete Anhänge</div>
+          <div id="unusedAttachments"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Abgleich mit OneDrive -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><svg class="icon text-sky-500 w-4" aria-hidden="true"><use href="#i-cloud"></use></svg> Abgleich mit OneDrive</h3>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition" aria-label="Schließen"><svg class="icon text-lg" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs overflow-y-auto custom-scroll text-slate-700 dark:text-slate-300">
+        <p id="syncState" class="font-medium text-sm"></p>
+        <p id="syncError" class="hidden px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 break-words"></p>
+        <div id="syncSignedOut" class="space-y-3">
+          <label class="block space-y-1"><span class="font-medium">Anwendungs-ID (Client) aus deiner App-Registrierung</span>
+            <input id="syncClientId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono outline-none focus:border-main-500" /></label>
+          <button onclick="signInSync()" class="w-full px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold shadow transition">Bei Microsoft anmelden</button>
+          <p class="text-slate-400 dark:text-slate-500">Die Anmeldung läuft im Browser direkt bei Microsoft. Die App bekommt nur Zugriff auf ihren eigenen Ordner unter „Apps“ bzw. „Anwendungen“ in deinem OneDrive.</p>
+        </div>
+        <div id="syncSignedIn" class="hidden flex flex-wrap gap-2">
+          <button id="btnSyncNow" onclick="syncAction('run')" class="flex-1 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-semibold shadow transition">Jetzt abgleichen</button>
+          <button onclick="signOutSync()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition">Abmelden</button>
+          <p class="w-full text-slate-400 dark:text-slate-500">Abgeglichen wird beim Öffnen und Verlassen der App und kurz nach jeder Änderung. Ohne Netz arbeitest du normal weiter, der Abgleich wird nachgeholt.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Projekt wählen (nur Android-App, Projektname gedrückt halten; js/mobile.js) -->
+  <div id="projectPickModal" onclick="if (event.target === this) closeProjectPick()" class="hidden fixed inset-0 z-50 bg-slate-950/70 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Projekt öffnen</h3>
+        <button onclick="closeProjectPick()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition" aria-label="Schließen"><svg class="icon text-lg" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div id="projectPickList" class="overflow-y-auto custom-scroll py-1"></div>
+    </div>
+  </div>
+
+  <!-- Druckseiten für den PDF-Export (js/print.js) -->
+  <div id="printRoot"></div>
+
   <!-- Notification Toast -->
+  <!-- Leiste am unteren Rand (nur Android-App) -->
+  <nav id="mobileNav" class="mobile-only" aria-label="Ansichten">
+    <button type="button" data-nav-view="list" onclick="switchView('list')"><svg class="icon" aria-hidden="true"><use href="#i-list-todo"></use></svg><span>Liste</span></button>
+    <button type="button" data-nav-view="gantt" onclick="switchView('gantt')"><svg class="icon" aria-hidden="true"><use href="#i-chart-gantt"></use></svg><span>Gantt</span></button>
+    <button type="button" id="navNewTask" onclick="openTaskModal()" aria-label="Neue Aufgabe"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+    <button type="button" data-nav-view="kanban" onclick="switchView('kanban')"><svg class="icon" aria-hidden="true"><use href="#i-kanban"></use></svg><span>Kanban</span></button>
+    <button type="button" data-nav-view="table" onclick="switchView('table')"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg><span>Tabelle</span></button>
+  </nav>
+
   <div id="toast" class="fixed bottom-5 right-5 z-[60] max-w-md transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm border border-slate-700">
     <svg id="toastIcon" class="icon text-emerald-400" aria-hidden="true"><use href="#i-circle-check"></use></svg>
     <span id="toastMessage">Aktion erfolgreich</span>
@@ -848,10 +1051,20 @@
   </div>
 
   <script src="js/icons.js"></script>
+  <script src="js/calendar.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/attachments.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/dependencies.js"></script>
+  <script src="js/plan.js"></script>
   <script src="js/gantt.js"></script>
+  <script src="js/gantt-drag.js"></script>
+  <script src="js/print.js"></script>
   <script src="js/views.js"></script>
+  <script src="js/mobile.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/updates.js"></script>
   <script src="js/dialogs.js"></script>
   <script src="js/ai-proofread.js"></script>
   <script src="js/quick-add.js"></script>

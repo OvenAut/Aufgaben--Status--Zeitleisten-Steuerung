@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monogramm und Statusbalken aus tools/app-icon.svg, mittig in der sicheren Zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="9.2" android:translateY="9.4" android:scaleX="0.35" android:scaleY="0.35">
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M62 63h32a27 27 0 0 1 0 54h-15v29h-17zM79 78v24h14a12 12 0 0 0 0-24zM133 63h33a21.5 21.5 0 0 1 15.5 36.4a24.9 24.9 0 0 1-11.5 46.6h-37zM150 78v15h15a7.5 7.5 0 0 0 0-15zM150 108v23h19a11.5 11.5 0 0 0 0-23z" />
+    <path android:fillColor="#5ED1AD" android:pathData="M58 176h32a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6v-4a6 6 0 0 1 6-6z" />
+    <path android:fillColor="#EACE21" android:pathData="M112 176h32a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6v-4a6 6 0 0 1 6-6z" />
+    <path android:fillColor="#DE3858" android:pathData="M166 176h32a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6v-4a6 6 0 0 1 6-6z" />
+  </group>
+</vector>

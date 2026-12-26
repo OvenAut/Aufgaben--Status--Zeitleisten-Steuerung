@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Projekt-Status-Board">
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#262729"/>
+  <g id="motiv">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M62 63h32a27 27 0 0 1 0 54h-15v29h-17zM79 78v24h14a12 12 0 0 0 0-24zM133 63h33a21.5 21.5 0 0 1 15.5 36.4a24.9 24.9 0 0 1-11.5 46.6h-37zM150 78v15h15a7.5 7.5 0 0 0 0-15zM150 108v23h19a11.5 11.5 0 0 0 0-23z"/>
+    <rect x="52" y="176" width="44" height="16" rx="6" fill="#5ED1AD"/>
+    <rect x="106" y="176" width="44" height="16" rx="6" fill="#EACE21"/>
+    <rect x="160" y="176" width="44" height="16" rx="6" fill="#DE3858"/>
+  </g>
+</svg>

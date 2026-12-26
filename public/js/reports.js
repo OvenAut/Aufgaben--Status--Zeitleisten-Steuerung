@@ -1,18 +1,18 @@
 // Tages- und Wochenbericht aus den Aufgabendaten, als Vorschau, Markdown und KI-Prompt
 // ("verbessern" = professionell ausformulieren, "auswerten" = Risiken / Empfehlungen).
 // Grundlage sind die Zeitstempel createdAt, statusChangedAt, doneAt, blockedSince (siehe setTaskStatus).
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 let reportType = 'daily';
 let lastReport = null;
 let reportRenderSeq = 0;
 
-// Feldnamen für das Änderungsprotokoll (vom Server in daten/<Projekt>/history.jsonl geschrieben)
+// Feldnamen für das Änderungsprotokoll (in daten/<Projekt>/history.jsonl geschrieben)
 const HISTORY_FIELD_LABELS = {
   title: 'Titel', status: 'Status', progress: 'Fortschritt', startDate: 'Start', endDate: 'Ende',
   group: 'Gruppe', phase: 'Phase', priority: 'Priorität', owner: 'Verantwortlich', dependsOn: 'Vorgänger',
   nextAction: 'Nächster Schritt', notes: 'Notizen', blockReason: 'Blockiergrund', waitingFor: 'Wartet auf',
-  milestone: 'Meilenstein', quick: 'Eingang'
+  milestone: 'Meilenstein', quick: 'Eingang', attachments: 'Anhänge'
 };
 
 const AUDIENCES = {
@@ -20,29 +20,6 @@ const AUDIENCES = {
   pl: 'die Projektleitung (Stand, Termine, Risiken, Entscheidungsbedarf)',
   kunde: 'den Kunden (verständlich, neutral, ohne interne Notizen, Kürzel und Schuldzuweisungen)'
 };
-
-// -------------------------------------------------------------
-// DATUMSHILFEN (lokale Zeit)
-// -------------------------------------------------------------
-function dayKey(value) {
-  if (!value) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const d = new Date(value);
-  if (isNaN(d)) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function shiftDay(key, days) {
-  const d = new Date(`${key}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  return dayKey(d);
-}
-
-function nextWorkday(key) {
-  let k = shiftDay(key, 1);
-  while ([0, 6].includes(new Date(`${k}T12:00:00`).getDay())) k = shiftDay(k, 1);
-  return k;
-}
 
 function weekStart(key) {
   const day = new Date(`${key}T12:00:00`).getDay() || 7;
@@ -116,7 +93,7 @@ function describeHistoryChange(c) {
   };
   if (c.field === 'progress') return `${label} ${fmt(c.from)} → ${fmt(c.to)} %`;
   if (['status', 'startDate', 'endDate', 'group', 'phase', 'priority', 'owner'].includes(c.field)) return `${label}: ${fmt(c.from)} → ${fmt(c.to)}`;
-  if (c.field === 'dependsOn') return `${label} geändert`;
+  if (c.field === 'dependsOn' || c.field === 'attachments') return `${label} geändert`;
   if (c.field === 'quick') return c.to ? 'in den Eingang' : 'zugeordnet';
   if (c.field === 'milestone') return c.to ? 'als Meilenstein markiert' : 'kein Meilenstein mehr';
   if (HISTORY_FIELD_LABELS[c.field]) return `${label} überarbeitet`;
@@ -165,7 +142,7 @@ function buildReport(type, refKey, list, history) {
 
   if (type === 'daily') {
     from = to = refKey;
-    const nextKey = nextWorkday(refKey);
+    const nextKey = shiftDay(refKey, 1);
     title = 'Tagesbericht';
     range = weekdayLabel(refKey);
 
@@ -347,7 +324,7 @@ Werte den ${kind} kritisch aus und liefere:
 1. Gesamtbewertung als Ampel (Grün / Gelb / Rot) mit kurzer Begründung.
 2. Kritische Punkte: Blocker, Überfälliges, Abhängigkeitskonflikte und der daraus folgende kritische Pfad${r.type === 'weekly' ? ' bis zu den Meilensteinen' : ''}.
 3. Engpässe: Verteilung der offenen und blockierten Aufgaben je Verantwortlichem und je Gruppe.
-4. Terminrisiken für ${r.type === 'daily' ? 'die nächsten Arbeitstage' : 'die nächste Woche'}.
+4. Terminrisiken für ${r.type === 'daily' ? 'die nächsten Tage' : 'die nächste Woche'}.
 5. Konkrete, priorisierte Empfehlungen (was, wer, bis wann – nur aus den vorhandenen Informationen abgeleitet).
 6. Offene Fragen bzw. Entscheidungsbedarf an Kunde, Lieferanten oder Team.
 Zielgruppe der Auswertung: ${audience}.
@@ -391,7 +368,7 @@ function closeReportModal() {
 
 function setReportType(type) {
   reportType = type;
-  const active = 'px-3 py-1 rounded flex items-center gap-1.5 transition bg-emerald-600 text-white font-medium shadow';
+  const active = 'px-3 py-1 rounded flex items-center gap-1.5 transition bg-main-600 text-white font-medium shadow';
   const inactive = 'px-3 py-1 rounded flex items-center gap-1.5 transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
   document.getElementById('reportTabDaily').className = type === 'daily' ? active : inactive;
   document.getElementById('reportTabWeekly').className = type === 'weekly' ? active : inactive;
@@ -401,14 +378,8 @@ function setReportType(type) {
 function shiftReportDate(direction) {
   const input = document.getElementById('reportDate');
   const key = input.value || dayKey(new Date());
-  input.value = reportType === 'weekly' ? shiftDay(key, 7 * direction) : (direction > 0 ? nextWorkday(key) : previousWorkday(key));
+  input.value = shiftDay(key, reportType === 'weekly' ? 7 * direction : direction);
   renderReport();
-}
-
-function previousWorkday(key) {
-  let k = shiftDay(key, -1);
-  while ([0, 6].includes(new Date(`${k}T12:00:00`).getDay())) k = shiftDay(k, -1);
-  return k;
 }
 
 function setReportDateToday() {
@@ -421,7 +392,7 @@ async function renderReport() {
   const key = document.getElementById('reportDate').value || dayKey(new Date());
   const list = document.getElementById('reportUseFilter').checked ? getFilteredTasks() : tasks;
 
-  // Änderungsprotokoll gibt es nur mit dem lokalen Server (EXE / npm start)
+  // Änderungsprotokoll gibt es nur im Programm
   let history = null;
   if (SERVER_MODE) {
     const from = reportType === 'weekly' ? weekStart(key) : key;
@@ -440,7 +411,7 @@ async function renderReport() {
   lastReport = buildReport(reportType, key, list, history);
   document.getElementById('reportRangeLabel').innerText = lastReport.range;
   document.getElementById('reportPreview').innerHTML = reportToHTML(lastReport) + (SERVER_MODE ? '' : `
-    <p class="text-[11px] text-slate-400 dark:text-slate-500">Hinweis: Das Änderungsprotokoll mit Uhrzeiten steht zur Verfügung, wenn das Board über die App (EXE bzw. <code>npm start</code>) läuft.</p>`);
+    <p class="text-[11px] text-slate-400 dark:text-slate-500">Hinweis: Das Änderungsprotokoll mit Uhrzeiten steht zur Verfügung, wenn das Board im Programm Projekt-Status-Board läuft.</p>`);
 }
 
 async function copyReportMarkdown() {

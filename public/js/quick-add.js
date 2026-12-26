@@ -1,7 +1,7 @@
 // Schnellerfassung: nur Titel + Beschreibung; Gruppe, Phase, Termine usw. werden später zugeordnet.
 // Schnell erfasste Aufgaben tragen quick: true und erscheinen im "Eingang", bis sie einmal
 // im Formular gespeichert oder per Drag & Drop einer Gruppe/Phase zugeordnet wurden.
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 let inboxOnly = false;
 
@@ -36,8 +36,7 @@ function handleQuickAdd(e) {
   notesInput.value = '';
   titleInput.focus();
 
-  if (isAiAutoCopy()) copyProofreadForTask(task);
-  else showToast(`"${title}" im Eingang erfasst – Zuordnung später über Bearbeiten`);
+  showToast(`"${title}" im Eingang erfasst – Zuordnung später über Bearbeiten`);
 }
 
 function isInboxTask(t) {

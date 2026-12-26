@@ -1,0 +1,133 @@
+/* Farbthemen: jeweils hell und dunkel. <html data-colors="green"> = bisherige Farben, "blue" = Blau & Orange / Nachtblau & Bernstein.
+   Werte als "R G B", damit Tailwind Deckkraft ergänzen kann (siehe tailwind.config.js). */
+:root {
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+  --main-50: 236 253 245;
+  --main-100: 209 250 229;
+  --main-200: 167 243 208;
+  --main-300: 110 231 183;
+  --main-400: 52 211 153;
+  --main-500: 16 185 129;
+  --main-600: 5 150 105;
+  --main-700: 4 120 87;
+  --main-800: 6 95 70;
+  --main-900: 6 78 59;
+  --main-950: 2 44 34;
+  --accent: 5 150 105;
+  --accent-hover: 16 185 129;
+  --on-accent: 255 255 255;
+  --page: 248 250 252;
+  --panel: 255 255 255;
+  --header: 255 255 255;
+  --work: 37 99 235;
+  --work-line: 29 78 216;
+  --work-done: 29 78 216 / 0.6;
+  --on-work: 255 255 255;
+}
+.dark {
+  --page: 3 7 18;
+  --panel: 11 15 25;
+  --header: 11 15 25;
+  --work: 37 99 235 / 0.9;
+  --work-line: 96 165 250;
+  --work-done: 96 165 250 / 0.5;
+  --on-work: 219 234 254;
+}
+
+/* Blau & Orange */
+[data-colors="blue"] {
+  --slate-50: 245 248 252;
+  --slate-100: 234 240 248;
+  --slate-200: 216 226 239;
+  --slate-300: 188 203 223;
+  --slate-400: 112 132 160;
+  --slate-500: 90 108 133;
+  --slate-600: 67 84 112;
+  --slate-700: 47 62 84;
+  --slate-800: 28 39 51;
+  --slate-900: 22 32 43;
+  --slate-950: 14 21 30;
+  --main-50: 237 244 251;
+  --main-100: 214 230 246;
+  --main-200: 191 214 239;
+  --main-300: 169 198 230;
+  --main-400: 95 151 211;
+  --main-500: 58 123 196;
+  --main-600: 31 95 168;
+  --main-700: 24 75 134;
+  --main-800: 20 61 109;
+  --main-900: 16 48 86;
+  --main-950: 13 38 68;
+  --accent: 240 148 46;
+  --accent-hover: 245 166 77;
+  --on-accent: 30 30 30;
+  --page: 245 248 252;
+  --header: 31 95 168;
+  --work: 169 198 230;
+  --work-line: 31 95 168;
+  --work-done: 31 95 168 / 0.35;
+  --on-work: 28 39 51;
+}
+/* Nachtblau & Bernstein */
+[data-colors="blue"].dark {
+  --slate-50: 244 246 251;
+  --slate-100: 232 237 247;
+  --slate-200: 219 227 240;
+  --slate-300: 197 208 227;
+  --slate-400: 157 173 200;
+  --slate-500: 127 146 179;
+  --slate-600: 75 95 133;
+  --slate-700: 54 72 106;
+  --slate-800: 38 52 79;
+  --slate-900: 26 37 64;
+  --slate-950: 13 20 34;
+  --main-50: 237 242 251;
+  --main-100: 220 230 248;
+  --main-200: 200 215 243;
+  --main-300: 180 202 239;
+  --main-400: 143 176 230;
+  --main-500: 91 127 192;
+  --main-600: 68 104 171;
+  --main-700: 58 90 150;
+  --main-800: 44 70 118;
+  --main-900: 33 54 89;
+  --main-950: 22 35 60;
+  --accent: 242 169 59;
+  --accent-hover: 247 189 99;
+  --on-accent: 30 30 30;
+  --page: 18 26 43;
+  --panel: 24 34 58;
+  --header: 29 49 87;
+  --work: 91 127 192;
+  --work-line: 143 176 230;
+  --work-done: 44 70 118 / 0.6;
+  --on-work: 255 255 255;
+}
+
+/* Kopfleiste in der Themenfarbe */
+header {
+  background-color: rgb(var(--header)) !important;
+}
+[data-colors="blue"]:not(.dark) header {
+  border-color: rgb(var(--main-700));
+}
+[data-colors="blue"]:not(.dark) #projectHeaderTitle,
+[data-colors="blue"]:not(.dark).mobile-app #headerControls button:is(#btnUndo, #btnRedo, #btnSync, #menuButton) {
+  color: #fff;
+}
+[data-colors="blue"] .text-on-work {
+  text-shadow: none;
+}
+[data-colors="blue"].dark .text-on-work {
+  text-shadow: 0 1px 2px rgba(13, 20, 34, 0.7);
+}

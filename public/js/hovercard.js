@@ -1,7 +1,7 @@
 // Infokarte beim Überfahren einer Aufgabe (Gantt, Kanban, Tabelle) bzw. einer Gruppenzeile im Gantt.
 // Erkennt Elemente mit data-task-id bzw. data-group-tasks per Event-Delegation – die Ansichten müssen
 // nur dieses Attribut setzen. Nicht auf Touch-Geräten, beim Ziehen, im Verknüpfungsmodus oder bei offenem Dialog.
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 const HOVER_DELAY_MS = 350;
 const HOVER_OFFSET = 16;
@@ -101,7 +101,7 @@ function buildTaskHoverCard(t) {
         <div class="font-semibold text-sm leading-snug text-slate-900 dark:text-white ${t.status === 'Abgebrochen' ? 'line-through opacity-70' : ''}">${escapeHTML(t.title)}</div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHTML(t.status)}${t.milestone ? ' · Meilenstein' : ''}${t.statusChangedAt ? ` seit ${hoverDateTime(t.statusChangedAt)}` : ''}${t.prevStatus ? ` (vorher ${escapeHTML(t.prevStatus)})` : ''}</div>
       </div>
-      <span class="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 flex-shrink-0">${t.progress || 0}%</span>
+      <span class="text-sm font-bold font-mono text-main-600 dark:text-main-400 flex-shrink-0">${t.progress || 0}%</span>
     </div>
 
     <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -114,16 +114,18 @@ function buildTaskHoverCard(t) {
       ${hoverRow('Zeitraum', t.startDate ? `${formatDate(t.startDate)} – ${formatDate(t.endDate)}${duration ? ` <span class="text-slate-400">(${duration} Tag${duration === 1 ? '' : 'e'})</span>` : ''}` : '')}
       ${hoverRow('Termin', timing)}
       ${t.originalEndDate && !closed ? hoverRow('Ursprünglich', `Ende ${formatDate(t.originalEndDate)}, ${t.extendedCount || 1}× automatisch verlängert`) : ''}
+      ${hasBaseline(t) ? hoverRow('Soll', `${formatDate(t.plannedStart)} – ${formatDate(t.plannedEnd)}${getPlanDeviation(t) ? ` <b>(${formatDeviation(getPlanDeviation(t))})</b>` : ''}`) : ''}
       ${hoverRow('Vorgänger', hoverTaskList(preds, t, true))}
       ${hoverRow('Nachfolger', hoverTaskList(succs, t, false))}
+      ${hoverRow('Anhänge', (t.attachments || []).map(a => escapeHTML(a.name)).join('<br>'))}
     </div>
 
     ${blocked}
 
     ${t.nextAction && !closed ? `
-      <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 flex gap-1.5 text-slate-700 dark:text-slate-200">
-        ${icon('move-right', 'text-emerald-500 mt-0.5')}
-        <div><div class="text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Nächster Schritt</div>${escapeHTML(t.nextAction)}</div>
+      <div class="rounded-lg bg-main-500/10 border border-main-500/20 px-2.5 py-1.5 flex gap-1.5 text-slate-700 dark:text-slate-200">
+        ${icon('move-right', 'text-main-500 mt-0.5')}
+        <div><div class="text-[10px] uppercase tracking-wider text-main-700 dark:text-main-400">Nächster Schritt</div>${escapeHTML(t.nextAction)}</div>
       </div>` : ''}
 
     ${notes}
@@ -153,7 +155,7 @@ function buildGroupHoverCard(ids) {
         <div class="font-semibold text-sm text-slate-900 dark:text-white">${escapeHTML(name)}</div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400">${list.length} Aufgabe${list.length === 1 ? '' : 'n'}</div>
       </div>
-      <span class="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">${pct}%</span>
+      <span class="text-sm font-bold font-mono text-main-600 dark:text-main-400">${pct}%</span>
     </div>
     <div class="flex h-2 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800">
       ${counts.map(([st, n]) => `<div class="${STATUS_DOT[st]}" style="width:${(n / list.length) * 100}%" title="${st}: ${n}"></div>`).join('')}
@@ -176,7 +178,7 @@ function buildGroupHoverCard(ids) {
 // -------------------------------------------------------------
 function hoverBlocked() {
   return !!(linkingPredecessorId || draggedTaskId || draggedLeftTaskId ||
-    document.querySelector('#taskModal:not(.hidden), #reportModal:not(.hidden), #aiImportModal:not(.hidden), #proofreadPasteModal:not(.hidden)'));
+    isGanttDragging() || isAnyModalOpen());
 }
 
 function positionHoverCard() {
@@ -215,6 +217,7 @@ function initHoverCard() {
   hoverCardEl.className = 'hidden fixed z-[70] w-80 max-w-[calc(100vw-16px)] p-3 space-y-2.5 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur text-xs pointer-events-none';
   document.body.appendChild(hoverCardEl);
 
+  if (window.matchMedia('(hover: none)').matches) return; // Touch: Antippen öffnet die Aufgabe, die Karte läge nur im Weg
   document.addEventListener('mouseover', e => {
     const target = e.target.closest('[data-task-id], [data-group-tasks]');
     if (target === hoverTarget) return;

@@ -1,5 +1,5 @@
 // Abhängigkeiten (Ende -> Anfang), Verknüpfungsmodus, Hervorhebung, Drag & Drop der Gantt-Zeilen
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 // -------------------------------------------------------------
 // DEPENDENCIES (Ende -> Anfang, mehrere Vorgänger je Aufgabe)
@@ -42,7 +42,8 @@ function getDescendants(taskId, acc = new Set()) {
 // 'wait'     = Vorgänger läuft noch, Termine passen
 function getDependencyState(pred, succ) {
   if (isClosed(pred)) return 'done';
-  if (new Date(succ.startDate) <= new Date(pred.endDate)) return 'conflict';
+  if (hasFixedDates(succ)) return 'wait'; // schon fertig – da gibt es nichts mehr zu verschieben
+  if (succ.startDate <= pred.endDate) return 'conflict';
   return 'wait';
 }
 
@@ -52,31 +53,20 @@ function getConflictCount() {
   return n;
 }
 
-// Frühester Start = Tag nach dem spätesten Ende aller Vorgänger
+// Frühester Start = Tag nach dem spätesten Ende aller Vorgänger (null ohne Vorgänger)
 function getEarliestStart(task) {
-  let min = null;
-  getPredecessors(task).forEach(p => {
-    const d = new Date(p.endDate);
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + 1);
-    if (!min || d > min) min = d;
-  });
-  return min;
+  const ends = getPredecessors(task).map(p => p.endDate).filter(isDayKey);
+  return ends.length ? shiftDay(ends.reduce((a, b) => (a > b ? a : b)), 1) : null;
 }
 
 // Verschiebt die Aufgabe hinter ihre Vorgänger (Dauer bleibt erhalten). true, wenn verschoben.
 function shiftAfterPredecessors(task) {
+  if (hasFixedDates(task)) return false; // tatsächliche Termine bleiben stehen
   const minStart = getEarliestStart(task);
-  if (!minStart) return false;
-  const currStart = new Date(task.startDate);
-  currStart.setHours(0, 0, 0, 0);
-  if (currStart >= minStart) return false;
-  const currEnd = new Date(task.endDate);
-  const durationDays = Math.max(0, Math.round((currEnd - currStart) / (1000 * 60 * 60 * 24)));
-  task.startDate = toISO(minStart);
-  const newEnd = new Date(minStart);
-  newEnd.setDate(newEnd.getDate() + durationDays);
-  task.endDate = toISO(newEnd);
+  if (!minStart || !isDayKey(task.startDate) || !isDayKey(task.endDate) || task.startDate >= minStart) return false;
+  const range = moveRange(task.startDate, task.endDate, minStart);
+  task.startDate = range.start;
+  task.endDate = range.end;
   return true;
 }
 
@@ -98,7 +88,7 @@ function resolveAllConflicts() {
   });
   saveTasks();
   render();
-  showToast(`${before} Abhängigkeitskonflikt(e) aufgelöst – Nachfolger wurden verschoben.`);
+  showToast(`${before} Abhängigkeitskonflikt(e) aufgelöst – Nachfolger wurden verschoben.`, 'success', undoOption());
 }
 
 // Würde "targetId hängt von sourceId ab" einen Kreis erzeugen?
@@ -220,7 +210,7 @@ function removeDependency(taskId, predId, e) {
   saveTasks();
   render();
   const names = removed.map(id => (getTask(id) || {}).title || 'Vorgänger').join('", "');
-  showToast(`Abhängigkeit gelöst: "${t.title}" hängt nicht mehr von "${names}" ab.`);
+  showToast(`Abhängigkeit gelöst: "${t.title}" hängt nicht mehr von "${names}" ab.`, 'success', undoOption());
 }
 
 function confirmRemoveDependency(taskId, predId, e) {

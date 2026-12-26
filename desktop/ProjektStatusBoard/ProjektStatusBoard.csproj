@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Windows-Desktop-App: WPF-Fenster mit WebView2. Die Web-Oberfläche aus public/ wird eingebettet,
        Anfragen an /api/... beantwortet BoardCore direkt im Prozess (kein Webserver, kein Port).
-       Setzt die .NET 10 Desktop Runtime voraus (framework-abhängig, eine EXE). -->
+       Setzt die .NET 11 Desktop Runtime voraus (framework-abhängig, eine EXE). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <!-- nur für das Symbol im Infobereich (NotifyIcon) -->
     <UseWindowsForms>true</UseWindowsForms>

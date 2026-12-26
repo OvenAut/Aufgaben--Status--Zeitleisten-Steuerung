@@ -1,5 +1,5 @@
 // Start
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 window.onload = function() {
   loadTasks();

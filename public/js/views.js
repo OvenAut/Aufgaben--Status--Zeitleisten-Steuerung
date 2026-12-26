@@ -1,9 +1,12 @@
 // Ansichten: Umschalten, Kanban, Tabelle, Render-Einstieg
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
-// View Switching (Gantt 2D, Kanban, Table)
+// View Switching (Gantt 2D, Kanban, Table; Liste nur in der Android-App)
 function switchView(view) {
+  const before = currentView;
   currentView = view;
+  showProjectsMode(view === 'projects', before);
+  updateGanttFull();
   const ganttView = document.getElementById('ganttView');
   const kanbanView = document.getElementById('kanbanView');
   const tableView = document.getElementById('tableView');
@@ -11,9 +14,16 @@ function switchView(view) {
   const btnGantt = document.getElementById('btnViewGantt');
   const btnKanban = document.getElementById('btnViewKanban');
   const btnTable = document.getElementById('btnViewTable');
+  const projectsView = document.getElementById('projectsView');
+  const btnProjects = document.getElementById('btnViewProjects');
 
-  const views = [ganttView, kanbanView, tableView].filter(Boolean);
-  const buttons = [btnGantt, btnKanban, btnTable].filter(Boolean);
+  const listView = document.getElementById('listView');
+  document.querySelectorAll('[data-nav-view]').forEach(b => {
+    if (b.dataset.navView === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+
+  const views = [ganttView, kanbanView, tableView, listView, projectsView].filter(Boolean);
+  const buttons = [btnGantt, btnKanban, btnTable, btnProjects].filter(Boolean);
 
   views.forEach(v => v.classList.add('hidden'));
   buttons.forEach(b => {
@@ -22,17 +32,24 @@ function switchView(view) {
 
   if (view === 'gantt' && ganttView && btnGantt) {
     ganttView.classList.remove('hidden');
-    btnGantt.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-emerald-600 text-white shadow-sm';
-    setTimeout(scrollGanttToToday, 60);
+    btnGantt.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
+  } else if (view === 'list' && listView) {
+    listView.classList.remove('hidden');
   } else if (view === 'kanban' && kanbanView && btnKanban) {
     kanbanView.classList.remove('hidden');
     kanbanView.classList.add('grid');
-    btnKanban.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-emerald-600 text-white shadow-sm';
+    btnKanban.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
   } else if (view === 'table' && tableView && btnTable) {
     tableView.classList.remove('hidden');
-    btnTable.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-emerald-600 text-white shadow-sm';
+    btnTable.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
+  } else if (view === 'projects') {
+    projectsView.classList.remove('hidden');
+    btnProjects.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
+    openProjects();
   }
   render();
+  // ohne Animation: ein Neuzeichnen gleich nach dem Start (Abgleich, Verlängerung) bräche sie ab
+  if (view === 'gantt') scrollGanttToToday(false);
 }
 
 // Kanban Rendering
@@ -91,7 +108,7 @@ function renderKanban(filteredTasks) {
         <div class="flex items-start justify-between gap-2">
           <span class="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug break-words flex-1 ${t.status === 'Abgebrochen' ? 'line-through opacity-60' : ''}">${t.milestone ? '<span class="inline-block w-2 h-2 rotate-45 bg-amber-500 mr-1.5 align-middle" title="Meilenstein"></span>' : ''}${escapeHTML(t.title)}</span>
           <div class="flex items-center gap-1 opacity-70 hover:opacity-100 transition">
-            <button onclick="editTask('${t.id}')" title="Bearbeiten" class="p-1 hover:text-emerald-500 text-slate-400 dark:text-slate-400">
+            <button onclick="editTask('${t.id}')" title="Bearbeiten" class="p-1 hover:text-main-500 text-slate-400 dark:text-slate-400">
               <svg class="icon text-xs" aria-hidden="true"><use href="#i-pencil"></use></svg>
             </button>
             <button onclick="deleteTask('${t.id}')" title="Löschen" class="p-1 hover:text-rose-500 text-slate-400 dark:text-slate-400">
@@ -106,6 +123,7 @@ function renderKanban(filteredTasks) {
           ${t.group ? getGroupBadge(t.group) : ''}
           ${getPhaseBadge(t.phase)}
           ${getPriorityBadge(t.priority)}
+          ${getAttachmentBadge(t)}
           ${t.owner ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1"><svg class="icon text-[8px]" aria-hidden="true"><use href="#i-user"></use></svg>${escapeHTML(t.owner)}</span>` : ''}
         </div>
 
@@ -124,13 +142,13 @@ function renderKanban(filteredTasks) {
             <span class="font-semibold text-slate-800 dark:text-slate-200">${t.progress || 0}%</span>
           </div>
           <div class="w-full bg-slate-100 dark:bg-slate-950 rounded-full h-1.5 border border-slate-200 dark:border-slate-800">
-            <div class="bg-emerald-500 h-1.5 rounded-full transition-all" style="width: ${t.progress || 0}%"></div>
+            <div class="bg-main-500 h-1.5 rounded-full transition-all" style="width: ${t.progress || 0}%"></div>
           </div>
         </div>
 
         ${t.nextAction ? `
           <div class="bg-slate-50 dark:bg-slate-950/70 rounded-lg p-2 border border-slate-200 dark:border-slate-800/60 text-[11px] text-slate-700 dark:text-slate-300 flex items-start gap-1.5">
-            <svg class="icon text-emerald-500 dark:text-emerald-400 mt-0.5" aria-hidden="true"><use href="#i-move-right"></use></svg>
+            <svg class="icon text-main-500 dark:text-main-400 mt-0.5" aria-hidden="true"><use href="#i-move-right"></use></svg>
             <div class="flex-1">
               <span class="text-slate-400 dark:text-slate-500 font-medium block text-[9px] uppercase tracking-wider">Nächster Schritt</span>
               <span class="leading-tight">${escapeHTML(t.nextAction)}</span>
@@ -218,7 +236,7 @@ function renderTable(filteredTasks) {
 
     tr.innerHTML = `
       <td class="py-3.5 px-4" ${groupKey !== null ? `style="box-shadow: inset 4px 0 0 ${getGroupColor(groupKey)}55;"` : ''}>
-        <div class="font-medium text-slate-900 dark:text-slate-100 ${t.status === 'Abgebrochen' ? 'line-through opacity-60' : ''}">${t.milestone ? '<span class="inline-block w-2 h-2 rotate-45 bg-amber-500 mr-1.5 align-middle" title="Meilenstein"></span>' : ''}${escapeHTML(t.title)}${isInboxTask(t) ? ` ${getInboxBadge()}` : ''}${t.originalEndDate && !isClosed(t) ? ` ${getExtendedBadge(t)}` : ''}${t.owner ? ` <span class="ml-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"><svg class="icon text-[8px]" aria-hidden="true"><use href="#i-user"></use></svg> ${escapeHTML(t.owner)}</span>` : ''}</div>
+        <div class="font-medium text-slate-900 dark:text-slate-100 ${t.status === 'Abgebrochen' ? 'line-through opacity-60' : ''}">${t.milestone ? '<span class="inline-block w-2 h-2 rotate-45 bg-amber-500 mr-1.5 align-middle" title="Meilenstein"></span>' : ''}${escapeHTML(t.title)}${isInboxTask(t) ? ` ${getInboxBadge()}` : ''}${t.attachments ? ` ${getAttachmentBadge(t)}` : ''}${t.originalEndDate && !isClosed(t) ? ` ${getExtendedBadge(t)}` : ''}${t.owner ? ` <span class="ml-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"><svg class="icon text-[8px]" aria-hidden="true"><use href="#i-user"></use></svg> ${escapeHTML(t.owner)}</span>` : ''}</div>
         ${t.group && groupBy !== 'group' ? `<div class="mt-1">${getGroupBadge(t.group)}</div>` : ''}
         ${t.notes ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs mt-0.5">${escapeHTML(t.notes)}</div>` : ''}
       </td>
@@ -232,7 +250,7 @@ function renderTable(filteredTasks) {
       <td class="py-3.5 px-4">
         <div class="flex items-center gap-2">
           <div class="w-16 bg-slate-100 dark:bg-slate-950 rounded-full h-1.5 border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div class="bg-emerald-500 h-1.5 rounded-full" style="width: ${t.progress || 0}%"></div>
+            <div class="bg-main-500 h-1.5 rounded-full" style="width: ${t.progress || 0}%"></div>
           </div>
           <span class="text-xs text-slate-600 dark:text-slate-400 font-mono">${t.progress || 0}%</span>
         </div>
@@ -250,12 +268,12 @@ function renderTable(filteredTasks) {
       </td>
       <td class="py-3.5 px-4">
         <div class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 max-w-xs truncate">
-          ${t.nextAction ? `<svg class="icon text-emerald-500 dark:text-emerald-400 text-[10px]" aria-hidden="true"><use href="#i-arrow-right"></use></svg> ${escapeHTML(t.nextAction)}` : '<span class="text-slate-400 dark:text-slate-600">-</span>'}
+          ${t.nextAction ? `<svg class="icon text-main-500 dark:text-main-400 text-[10px]" aria-hidden="true"><use href="#i-arrow-right"></use></svg> ${escapeHTML(t.nextAction)}` : '<span class="text-slate-400 dark:text-slate-600">-</span>'}
         </div>
       </td>
       <td class="py-3.5 px-4 text-right">
         <div class="flex items-center justify-end gap-1.5">
-          <button onclick="editTask('${t.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-emerald-500 transition" title="Bearbeiten">
+          <button onclick="editTask('${t.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-main-500 transition" title="Bearbeiten">
             <svg class="icon text-xs" aria-hidden="true"><use href="#i-pencil"></use></svg>
           </button>
           <button onclick="deleteTask('${t.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-rose-500 transition" title="Löschen">
@@ -280,6 +298,30 @@ function updateGanttToolbar(filtered) {
 }
 
 function render() {
+  keepScroll(drawBoard);
+}
+
+// Neu zeichnen, ohne dass die Ansicht springt: Beim Leeren der Listen setzt der Browser die
+// Scrollposition auf 0, deshalb vorher merken und danach wiederherstellen (alle Ansichten).
+function keepScroll(draw) {
+  const view = document.getElementById(`${currentView}View`);
+  const saved = [document.scrollingElement, view, ...(view ? view.querySelectorAll('.overflow-y-auto, .overflow-x-auto, .overflow-auto') : [])]
+    .filter(el => el && (el.scrollTop || el.scrollLeft))
+    .map(el => ({ el, top: el.scrollTop, left: el.scrollLeft }));
+  const minDate = () => (currentView === 'projects' ? projectsMinDate : ganttMinDate);
+  const beforeMin = minDate();
+  draw();
+  // der dargestellte Zeitraum kann links länger oder kürzer geworden sein: dasselbe Datum bleibt im Bild
+  const dayWidth = currentView === 'projects' ? projectsDayWidth : ganttDayWidth;
+  const shift = isTimelineView() && beforeMin && minDate()
+    ? Math.round((beforeMin - minDate()) / 86400000) * dayWidth : 0;
+  saved.forEach(({ el, top, left }) => {
+    el.scrollLeft = left + (el.id === `${currentView}TimelineWrapper` ? shift : 0);
+    el.scrollTop = top;
+  });
+}
+
+function drawBoard() {
   populateGroupControls();
   updateInboxButton();
   updateOverviewSummary();
@@ -293,6 +335,10 @@ function render() {
     renderKanban(filtered);
   } else if (currentView === 'table') {
     renderTable(filtered);
+  } else if (currentView === 'list') {
+    renderList(filtered);
+  } else if (currentView === 'projects') {
+    renderProjects();
   }
 }
 
@@ -308,7 +354,7 @@ function sortTable(column) {
     const icon = document.getElementById(`sortIcon_${col}`);
     if (icon) {
       if (col === sortColumn) {
-        setIcon(icon, sortAsc ? 'arrow-up' : 'arrow-down', 'ml-1 text-emerald-500');
+        setIcon(icon, sortAsc ? 'arrow-up' : 'arrow-down', 'ml-1 text-main-500');
       } else {
         setIcon(icon, 'arrow-up-down', 'ml-1 text-slate-300 dark:text-slate-600');
       }
@@ -384,4 +430,34 @@ function syncStatusProgress() {
     progressInput.value = 0;
   }
   updateProgressDisplay(progressInput.value);
+  syncStatusDates(status);
+  refreshTaskFormTexts();
+}
+
+// Formular: "Erledigt" trägt heute als Ende ein (änderbar), ein anderer Status holt die Termine zurück
+let formDatesBeforeDone = null;
+
+function syncStatusDates(status) {
+  const start = document.getElementById('taskStartDate');
+  const end = document.getElementById('taskEndDate');
+  const task = getTask(document.getElementById('taskId').value);
+  if (status === 'Erledigt') {
+    if (formDatesBeforeDone || document.getElementById('taskMilestone').checked) return;
+    if (task && task.status === 'Erledigt') { // war schon erledigt: gespeichertes Ende gilt
+      start.value = task.startDate;
+      end.value = task.endDate;
+      return;
+    }
+    const today = dayKey(new Date());
+    formDatesBeforeDone = { start: start.value, end: end.value };
+    end.value = today;
+    if (start.value > today) start.value = today;
+  } else if (formDatesBeforeDone) {
+    start.value = formDatesBeforeDone.start;
+    end.value = formDatesBeforeDone.end;
+    formDatesBeforeDone = null;
+  } else if (task && task.status === 'Erledigt' && task.openEnd && end.value === dayKey(task.doneAt)) {
+    start.value = task.openStart || start.value;
+    end.value = task.openEnd;
+  }
 }

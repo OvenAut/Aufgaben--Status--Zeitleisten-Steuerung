@@ -5,3 +5,6 @@ daten/
 *.log
 desktop/**/bin/
 desktop/**/obj/
+desktop/ProjektStatusBoard.Android/local.props
+*.keystore
+*.jks

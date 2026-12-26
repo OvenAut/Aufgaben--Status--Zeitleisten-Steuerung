@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="board_background">#121A2B</color>
+  <style name="BoardTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="android:windowBackground">@color/board_background</item>
+    <item name="android:colorBackground">@color/board_background</item>
+  </style>
+</resources>

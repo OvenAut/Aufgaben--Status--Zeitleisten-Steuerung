@@ -33,16 +33,20 @@ public partial class MainWindow : Window
     /// <summary>Symbol im Infobereich (null im Selbsttest)</summary>
     internal TrayIcon? Tray { get; set; }
 
+    internal UpdateService Updates { get; }
+
     public MainWindow(AppOptions options)
     {
         _options = options;
-        _api = new BoardApi(new BoardStore(options.DataDir));
+        Updates = Updater.Create(options.DataDir);
+        Updates.Found += _ => Dispatcher.BeginInvoke(() => Web.CoreWebView2?.PostWebMessageAsJson("{\"type\":\"update\"}"));
+        _api = new BoardApi(new BoardStore(options.DataDir), updates: Updates);
         InitializeComponent();
         if (options.SelfTestResult is null) WindowPlacement.Restore(this);
 
         // bis die Oberfläche geladen ist: Hintergrund und Titelleiste wie in Windows eingestellt (kein weißes Aufblitzen)
         var systemDark = IsWindowsDarkMode();
-        if (systemDark) Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(3, 7, 18));
+        if (systemDark) Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(18, 26, 43));
         SourceInitialized += (_, _) => WindowPlacement.SetDarkTitleBar(this, systemDark);
 
         Loaded += async (_, _) => await InitWebViewAsync();
@@ -236,13 +240,94 @@ public partial class MainWindow : Window
             {
                 var dark = msg["dark"]?.GetValue<bool>() ?? false;
                 WindowPlacement.SetDarkTitleBar(this, dark);
-                Background = dark ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(3, 7, 18)) : System.Windows.Media.Brushes.White;
+                Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(msg["page"]!.GetValue<string>()));
+            }
+            else if (msg?["type"]?.GetValue<string>() == "pdf")
+            {
+                // erst die Nachricht zu Ende behandeln: ein Dialog darf den WebView2-Rückruf nicht blockieren
+                var name = msg["name"]?.GetValue<string>() ?? "Terminplan.pdf";
+                Dispatcher.BeginInvoke(async () => await SavePdfAsync(name));
+            }
+            else if (msg?["type"]?.GetValue<string>() == "openAttachment")
+            {
+                var project = msg["project"]!.GetValue<string>();
+                var file = msg["file"]!.GetValue<string>();
+                Dispatcher.BeginInvoke(() => OpenAttachment(project, file));
             }
         }
         catch (Exception)
         {
             // unbekannte Nachricht ignorieren
         }
+    }
+
+    // Diese Dateien öffnen sich direkt. Alles andere (Programme, Skripte, Unbekanntes) wird nur im Explorer gezeigt,
+    // damit ein Anhang nie von selbst etwas ausführt.
+    private static readonly HashSet<string> OpenDirectly = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif", ".heic", ".tif", ".tiff",
+        ".ppt", ".pptx", ".pps", ".ppsx", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods", ".odp", ".rtf", ".txt", ".csv", ".md",
+        ".mp4", ".mov", ".mp3", ".wav", ".m4a", ".zip", ".7z", ".dwg", ".dxf", ".step", ".stp", ".vsd", ".vsdx", ".msg", ".eml"
+    };
+
+    private void OpenAttachment(string project, string file)
+    {
+        string? message = null;
+        var ok = false;
+        try
+        {
+            if (_api.Store.AttachmentPath(project, file) is not { } path || !File.Exists(path)) message = "Die Datei ist nicht vorhanden";
+            else if (OpenDirectly.Contains(Path.GetExtension(path))) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            else
+            {
+                Process.Start("explorer.exe", $"/select,\"{path}\"");
+                (ok, message) = (true, "Diese Dateiart wird aus Sicherheitsgründen nur im Ordner gezeigt");
+            }
+        }
+        catch (Win32Exception ex)
+        {
+            message = $"Die Datei lässt sich nicht öffnen: {ex.Message}";
+        }
+        if (message is not null) Web.CoreWebView2.PostWebMessageAsJson(new JsonObject { ["type"] = "openAttachment", ["ok"] = ok, ["message"] = message }.ToJsonString());
+    }
+
+    // Terminplan (js/print.js) als PDF, A4 quer
+    private async Task SavePdfAsync(string suggestedName)
+    {
+        var result = new JsonObject { ["type"] = "pdf", ["ok"] = false };
+        try
+        {
+            var dialog = new SaveFileDialog
+            {
+                FileName = string.Join("_", suggestedName.Split(Path.GetInvalidFileNameChars())),
+                DefaultExt = ".pdf",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Filter = "PDF-Datei (*.pdf)|*.pdf"
+            };
+            if (dialog.ShowDialog(this) == true)
+            {
+                await PrintToPdfAsync(dialog.FileName);
+                result["ok"] = true;
+                result["file"] = dialog.FileName;
+            }
+        }
+        catch (Exception ex)
+        {
+            result["error"] = ex.Message;
+        }
+        Web.CoreWebView2.PostWebMessageAsJson(result.ToJsonString());
+    }
+
+    private async Task PrintToPdfAsync(string file)
+    {
+        var settings = Web.CoreWebView2.Environment.CreatePrintSettings();
+        settings.Orientation = CoreWebView2PrintOrientation.Landscape;
+        settings.PageWidth = 8.27;   // A4 in Zoll
+        settings.PageHeight = 11.69;
+        settings.MarginTop = settings.MarginBottom = settings.MarginLeft = settings.MarginRight = 0.39;
+        settings.ShouldPrintBackgrounds = true;
+        settings.ShouldPrintHeaderAndFooter = false;
+        if (!await Web.CoreWebView2.PrintToPdfAsync(file, settings)) throw new IOException("Datei konnte nicht geschrieben werden (noch geöffnet?)");
     }
 
     private async void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -327,9 +412,24 @@ public partial class MainWindow : Window
             result["assets"] = _assets.Count;
             result["dataDir"] = _options.DataDir;
 
+            // Anhang: kommt der Inhalt unverändert durch WebView2 an?
+            await Web.CoreWebView2.ExecuteScriptAsync(
+                "attachFiles([new File([new Uint8Array(300000).map((_, i) => i % 251)], 'Selbsttest.bin')]);");
+            await Task.Delay(1000);
+            var stored = _api.Store.ListAttachments(_options.Project ?? BoardStore.DefaultProject).FirstOrDefault();
+            var attached = stored is { Length: 300000 } && File.ReadAllBytes(stored.FullName).Select((b, i) => b == i % 251).All(same => same);
+            result["attachment"] = attached;
+
+            // PDF-Ausgabe ohne Speichern-Dialog
+            var pdf = Path.ChangeExtension(_options.SelfTestResult!, ".pdf");
+            await Web.CoreWebView2.ExecuteScriptAsync(
+                "document.getElementById('printRoot').innerHTML = buildPrintPages(tasks).map(p => `<div class=\"print-page\">${p}</div>`).join(''); document.body.classList.add('printing');");
+            await PrintToPdfAsync(pdf);
+            result["pdfBytes"] = new FileInfo(pdf).Length;
+
             var p = result["page"]!;
             var ok = p["loaded"]?.GetValue<bool>() == true && p["server"]?.GetValue<bool>() == true &&
-                     p["icons"]?.GetValue<int>() > 0 && saved && result["historyWritten"]!.GetValue<bool>();
+                     p["icons"]?.GetValue<int>() > 0 && saved && attached && result["historyWritten"]!.GetValue<bool>() && result["pdfBytes"]!.GetValue<long>() > 5000;
             FinishSelfTest(ok, null, result);
         }
         catch (Exception ex)

@@ -1,9 +1,7 @@
 // KI-Rechtschreibprüfung über die Zwischenablage
 // Hinweg: Prompt + JSON der Aufgabentexte kopieren -> in ChatGPT / Claude / Gemini einfügen.
 // Rückweg: Antwort der KI kopieren -> "KI-Korrektur" übernimmt die Texte (Zuordnung über die Aufgaben-ID).
-// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul), damit es auch per file:// läuft.
-
-const AI_AUTOCOPY_KEY = 'project_board_ai_autocopy';
+// Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 // Aufgabenfeld <-> JSON-Schlüssel für die KI (deutsch, damit die KI den Inhalt versteht)
 const PROOFREAD_FIELDS = [
@@ -14,14 +12,6 @@ const PROOFREAD_FIELDS = [
 ];
 
 let proofreadPasteTarget = null; // 'form' | 'tasks' – Ziel des Einfüge-Dialogs
-
-function isAiAutoCopy() {
-  try { return localStorage.getItem(AI_AUTOCOPY_KEY) !== 'false'; } catch (e) { return true; }
-}
-
-function setAiAutoCopy(on) {
-  try { localStorage.setItem(AI_AUTOCOPY_KEY, on ? 'true' : 'false'); } catch (e) {}
-}
 
 // -------------------------------------------------------------
 // PROMPT
@@ -93,10 +83,12 @@ async function readClipboard() {
   return null;
 }
 
-async function copyProofreadPrompt(items, label) {
+async function copyProofreadPrompt(items, label, inForm = false) {
   const ok = await copyToClipboard(buildProofreadPrompt(items));
   if (ok) {
-    showToast(`${label} – Prüf-Prompt kopiert. In die KI einfügen, Antwort kopieren und „KI-Korrektur“ klicken.`, 'info', { duration: 6000 });
+    const back = !IS_MOBILE_APP ? '„KI-Korrektur“ klicken'
+      : inForm ? '„Korrektur einfügen“ tippen' : 'in der Aufgabe „Korrektur einfügen“ tippen';
+    showToast(`${label} – Prüf-Prompt kopiert. In die KI einfügen, Antwort kopieren und ${back}.`, 'info', { duration: 6000 });
   } else {
     showToast('Kopieren in die Zwischenablage nicht möglich', 'error');
   }
@@ -117,11 +109,7 @@ function copyProofreadForForm() {
     showToast('Bitte zuerst einen Titel eingeben', 'error');
     return;
   }
-  copyProofreadPrompt([item], 'Formular');
-}
-
-function copyProofreadForTask(task) {
-  copyProofreadPrompt([taskToProofreadItem(task)], `"${task.title}"`);
+  copyProofreadPrompt([item], 'Formular', true);
 }
 
 function copyProofreadForFilteredTasks() {
@@ -160,6 +148,10 @@ async function getProofreadItems(target) {
   // Zwischenablage nicht lesbar oder kein passendes JSON -> Einfügen von Hand
   proofreadPasteTarget = target;
   document.getElementById('proofreadPasteInput').value = '';
+  if (IS_MOBILE_APP) {
+    document.getElementById('proofreadPasteHint').textContent =
+      'In der Zwischenablage ist keine Antwort der KI. Kopiere dort die ganze Antwort und versuche es noch einmal, oder füge sie hier ein (Feld gedrückt halten):';
+  }
   document.getElementById('proofreadPasteModal').classList.remove('hidden');
   setTimeout(() => document.getElementById('proofreadPasteInput').focus(), 50);
   return null;
@@ -213,6 +205,7 @@ function fillFormFromProofread(items) {
     el.classList.add('ring-2', 'ring-indigo-400');
     setTimeout(() => el.classList.remove('ring-2', 'ring-indigo-400'), 2500);
   });
+  refreshTaskFormTexts(); // korrigierter Titel in der Kopfzeile
   showToast(changed ? `${changed} Feld(er) korrigiert${describeChanges(item)} – zum Übernehmen speichern` : 'Keine Änderungen – Texte waren bereits korrekt');
 }
 
