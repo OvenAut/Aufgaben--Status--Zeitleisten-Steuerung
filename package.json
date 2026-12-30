@@ -1,6 +1,6 @@
 {
   "name": "projekt-status-board",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "Werkzeuge für die Web-Oberfläche des Projekt-Status-Boards (CSS, Icons, Tests) – das Programm selbst liegt in desktop/",
   "private": true,
   "scripts": {
