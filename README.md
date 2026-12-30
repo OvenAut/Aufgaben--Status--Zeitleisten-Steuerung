@@ -71,6 +71,12 @@ Sicherungen und JSON-Export/-Import. Berichte, KI-Schnellimport, PDF, CSV, Soll-
   startet der Abgleich
 - **Gantt quer:** Dreht man das Handy, füllt das Gantt die ganze Seite. Die Zurück-Geste holt die Leisten zurück
 - **Editor** füllt den ganzen Bildschirm. Die Zurück-Geste bricht ab, ohne zu speichern
+- **Schriftgröße:** 25 % größer als am PC, dazu kommt die Schriftgröße aus den Android-Einstellungen (zusammen höchstens das Doppelte).
+  Auch die Anzeigegröße von Android wirkt
+- **Editor:** Zurück fragt nach, wenn noch etwas nicht gespeichert ist
+- **Menü:** ⋮ öffnet eine ganze, scrollbare Seite; zurück mit dem Pfeil oder der Zurück-Geste
+- **Gantt:** Links zeigen Symbole den Status. Einen Balken antippen zeigt unten ein Blatt mit Titel, Status, Terminen und nächstem Schritt, „Öffnen“ führt zum
+  Editor. Name oder linke Spalte antippen öffnet ihn direkt
 - **Finger:** antippen öffnet die Aufgabe, Balken gedrückt halten und ziehen verschiebt sie, zwei Finger zoomen
 - **Installieren:** `dist/android/at.projektstatusboard.app-Signed.apk` aufs Handy kopieren und dort öffnen;
   Android fragt einmal, ob Apps aus dieser Quelle erlaubt sind. Das ist nur beim ersten Mal nötig
@@ -154,6 +160,9 @@ Menü ⋮ → „Backup importieren“. Der Import wird im Protokoll als „impo
 
 ## Funktionen
 
+- **Gleiche Bedienung wie am Handy:** Ansichten Liste, Gantt, Kanban, Tabelle und Projekte oben, Symbole statt Statustext.
+  Ein Klick auf einen Balken zeigt die Angaben zur Aufgabe, ein Klick auf den Namen öffnet den Editor.
+  „Abbrechen“ im Editor fragt nach, wenn etwas geändert wurde
 - **Balken mit der Maus** verschieben, an den Rändern verlängern oder kürzen; Nachfolger ziehen mit (Esc bricht ab).
   Fertige Aufgaben (100 % oder „Erledigt“) bleiben stehen; ihre Termine lassen sich nur im Editor ändern
 - **Rückgängig / Wiederholen** mit Strg+Z / Strg+Y (letzte 50 Änderungen seit dem Öffnen)

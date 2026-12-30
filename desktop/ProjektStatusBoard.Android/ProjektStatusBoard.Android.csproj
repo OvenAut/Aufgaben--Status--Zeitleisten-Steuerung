@@ -14,7 +14,7 @@
     <ApplicationTitle>Projekt-Board</ApplicationTitle>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <!-- bei jeder Veröffentlichung erhöhen, sonst lässt sich die neue APK nicht über die alte installieren -->
-    <ApplicationVersion>20</ApplicationVersion>
+    <ApplicationVersion>22</ApplicationVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <!-- auch Debug-APKs vollständig, sonst starten sie nach "adb install" nicht -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>

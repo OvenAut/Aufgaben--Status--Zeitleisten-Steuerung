@@ -13,7 +13,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-'));
 
 // ---------- "Handys" ----------
 class Phone {
-  constructor(name) { this.name = name; this.port = 4500 + Math.floor(Math.random() * 1500); this.data = path.join(temp, name); }
+  constructor(name) { this.name = name; this.port = 5100 + Math.floor(Math.random() * 900); this.data = path.join(temp, name); }
   async start() {
     this.proc = spawn('dotnet', [path.join(root, 'desktop/DevHost/bin/Debug/net11.0/DevHost.dll'), '--port', String(this.port), '--data', this.data, '--cloud', `http://127.0.0.1:${server.address().port}`], { stdio: 'ignore' });
     for (let i = 0; i < 75; i++) { try { await this.call('GET', '/api/health'); return this; } catch { await new Promise(r => setTimeout(r, 200)); } }

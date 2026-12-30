@@ -23,6 +23,8 @@
       window.dispatchEvent(new CustomEvent('boardsync', { detail: message.changed }));
     } else if (message.type === 'update') {
       window.dispatchEvent(new CustomEvent('boardupdate'));
+    } else if (message.type === 'font') {
+      window.dispatchEvent(new CustomEvent('boardfont'));
     }
   };
 
@@ -73,7 +75,7 @@
     const modals = [...document.querySelectorAll('[id$="Modal"]:not(.hidden)')];
     if (modals.length) {
       const top = modals.sort((a, b) => (parseInt(getComputedStyle(b).zIndex) || 0) - (parseInt(getComputedStyle(a).zIndex) || 0))[0];
-      if (top.id === 'taskModal') { closeTaskModal(); return true; } // hat am Handy kein sichtbares "Abbrechen"
+      if (top.id === 'taskModal') { leaveTaskModal(); return true; } // hat am Handy kein sichtbares "Abbrechen"
       const close = top.querySelector('button[onclick^="close"]');
       if (close) close.click();
       return true;

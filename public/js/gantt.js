@@ -154,7 +154,7 @@ function drawTimeline({ wrapper, inner, headerRow, todayIndicator, dayWidth, com
         <span class="text-[8px] text-slate-400 dark:text-slate-500 h-3">${isMonday && dayWidth * 7 >= 30 ? `KW ${getWeekNumber(curr)}` : ''}</span>
       `;
     } else if (showMonth) {
-      // Quartal / Jahr: nur Monate
+      // Jahr und stark verkleinert: nur Monate
       cell.innerHTML = `<span class="text-[9px] font-semibold text-slate-700 dark:text-slate-300">${monthLabel}</span>`;
     }
 
@@ -200,6 +200,8 @@ function renderGantt(filteredTasks) {
 
   // Handy: schmale linke Spalte, der Name steht über dem Balken und bleibt beim Scrollen im Bild
   const compact = IS_MOBILE_APP;
+  const ROW_H = rowHeight();
+  const GROUP_H = groupRowHeight();
   timelineWrapper.style.setProperty('--gantt-view', `${timelineWrapper.clientWidth}px`);
 
   updatePlanView();
@@ -212,8 +214,8 @@ function renderGantt(filteredTasks) {
   cachedGroupPositions = {};
 
   if (filteredTasks.length === 0) {
-    labelList.innerHTML = '<div class="p-4 text-xs text-slate-400 dark:text-slate-500">Keine Aufgaben</div>';
-    headerRow.innerHTML = '<div class="p-4 text-xs text-slate-400 dark:text-slate-500">Keine Timeline-Daten</div>';
+    labelList.innerHTML = IS_MOBILE_APP ? '' : '<div class="p-4 text-xs text-slate-400 dark:text-slate-500">Keine Aufgaben</div>';
+    headerRow.innerHTML = `<div class="p-4 text-xs text-slate-400 dark:text-slate-500">${IS_MOBILE_APP ? 'Keine Aufgaben' : 'Keine Timeline-Daten'}</div>`;
     todayIndicator.classList.add('hidden');
     svg.setAttribute('width', 0);
     svg.setAttribute('height', 0);
@@ -305,7 +307,7 @@ function renderGantt(filteredTasks) {
     row.onclick = (e) => toggleGroup(group.key, e);
     row.innerHTML = `
       ${compact ? nameLine(span.left, `<b style="color:${color}">${escapeHTML(group.key)}</b><span class="gantt-name-meta">${doneCount}/${group.tasks.length}</span>${conflicts ? icon('triangle-alert', 'text-rose-500') : ''}`) : ''}
-      <div class="gantt-group-bar absolute" style="left:${span.left}px; width:${span.width}px; top:${compact ? 22 : 13}px; height:14px;">
+      <div class="gantt-group-bar absolute" style="left:${span.left}px; width:${span.width}px; top:${compact ? nameLineH + 2 : 13}px; height:14px;">
         <div class="absolute inset-x-0 top-0 h-[9px] rounded-sm overflow-hidden" style="background:${color}33; border:1px solid ${color};">
           <div class="h-full" style="width:${pct}%; background:${color}; opacity:0.8;"></div>
         </div>
@@ -320,7 +322,7 @@ function renderGantt(filteredTasks) {
       id: `group:${group.key}`,
       startX: span.left,
       endX: span.left + span.width,
-      centerY: y + (compact ? 27 : 18),
+      centerY: y + (compact ? nameLineH + 7 : 18),
       top: y,
       height: GROUP_H
     };
@@ -352,7 +354,7 @@ function renderGantt(filteredTasks) {
 
     // LEFT ROW
     const labelRow = document.createElement('div');
-    labelRow.className = `gantt-left-row ${compact ? 'h-12' : 'h-14'} ${color ? 'pl-4' : 'pl-3'} pr-3 flex items-center justify-between text-xs transition border-b border-slate-200 dark:border-slate-800/60 ${isValidTarget ? 'valid-target bg-main-500/5' : ''} ${isInvalid ? 'invalid-target' : ''}`;
+    labelRow.className = `gantt-left-row ${compact ? 'gantt-row-compact' : 'h-14'} ${color ? 'pl-4' : 'pl-3'} pr-3 flex items-center justify-between text-xs transition border-b border-slate-200 dark:border-slate-800/60 ${isValidTarget ? 'valid-target bg-main-500/5' : ''} ${isInvalid ? 'invalid-target' : ''}`;
     if (color) labelRow.style.boxShadow = `inset 3px 0 0 ${color}55`;
     labelRow.draggable = !linkingPredecessorId;
     labelRow.id = `gantt-label-${task.id}`;
@@ -375,15 +377,15 @@ function renderGantt(filteredTasks) {
         <span class="desktop-only text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-grab px-0.5" title="Ziehen zum Sortieren oder in eine andere Gruppe verschieben">
           <svg class="icon text-xs" aria-hidden="true"><use href="#i-grip-vertical"></use></svg>
         </span>
+        ${statusIcon(task.status, [task.blockReason, task.waitingFor ? 'Wartet auf: ' + task.waitingFor : ''].filter(Boolean).join(' – '))}
         <div class="truncate min-w-0">
-          <div class="font-medium text-slate-900 dark:text-slate-200 truncate">${escapeHTML(task.title)}</div>
+          <div class="text-[13px] font-medium text-slate-900 dark:text-slate-200 truncate">${escapeHTML(task.title)}</div>
           <div class="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 min-w-0">
             ${[
               isInboxTask(task) ? getInboxBadge() : '',
               getExtendedBadge(task),
               getAttachmentBadge(task),
               task.owner ? `<span class="flex-shrink-0 font-semibold text-slate-600 dark:text-slate-300" title="Verantwortlich"><svg class="icon text-[8px] mr-0.5" aria-hidden="true"><use href="#i-user"></use></svg>${escapeHTML(task.owner)}</span>` : '',
-              `<span class="flex-shrink-0 ${task.status === 'Blockiert' ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}" ${task.blockReason || task.waitingFor ? `title="${escapeHTML([task.blockReason, task.waitingFor ? 'Wartet auf: ' + task.waitingFor : ''].filter(Boolean).join(' – '))}"` : ''}>${escapeHTML(task.status)}${task.status === 'Blockiert' && (task.blockReason || task.waitingFor) ? ' <svg class="icon text-[8px]" aria-hidden="true"><use href="#i-info"></use></svg>' : ''}</span>`,
               (groupBy === 'phase' || IS_MOBILE_APP ? '' : task.phase) ? `<span class="truncate">${escapeHTML(task.phase)}</span>` : '',
               ...getPlanInfo(task),
               depInfo,
@@ -395,15 +397,13 @@ function renderGantt(filteredTasks) {
       <span class="text-[11px] font-mono text-main-600 dark:text-main-400 font-semibold flex-shrink-0">${task.progress || 0}%</span>
     `;
     if (compact) labelRow.innerHTML = `
-      <div class="w-full text-right leading-tight">
-        <div class="text-[11px] font-mono font-semibold text-main-600 dark:text-main-400">${task.progress || 0}%</div>
-        <div class="text-[9px] mt-0.5 whitespace-nowrap overflow-hidden ${task.status === 'Blockiert' ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}">${escapeHTML(task.status)}</div>
-      </div>`;
+      ${statusIcon(task.status)}
+      <span class="text-[11px] font-mono font-semibold text-main-600 dark:text-main-400">${task.progress || 0}%</span>`;
     labelList.appendChild(labelRow);
 
     // RIGHT ROW
     const row = document.createElement('div');
-    row.className = `gantt-row ${compact ? 'h-12' : 'h-14 flex items-center'} relative border-b border-slate-100 dark:border-slate-800/60 ${isValidTarget ? 'valid-target bg-main-500/5' : ''} ${isInvalid ? 'invalid-target' : ''}`;
+    row.className = `gantt-row ${compact ? 'gantt-row-compact' : 'h-14 flex items-center'} relative border-b border-slate-100 dark:border-slate-800/60 ${isValidTarget ? 'valid-target bg-main-500/5' : ''} ${isInvalid ? 'invalid-target' : ''}`;
     row.style.width = `${totalTimelineWidth}px`;
     row.id = `gantt-row-${task.id}`;
     row.dataset.taskId = task.id;
@@ -421,7 +421,7 @@ function renderGantt(filteredTasks) {
       id: task.id,
       startX: span.left,
       endX: span.left + span.width,
-      centerY: y + (compact ? 32 : ROW_H / 2),
+      centerY: y + (compact ? nameLineH + 12 : ROW_H / 2),
       top: y,
       height: ROW_H,
       title: task.title
@@ -471,7 +471,7 @@ function renderGantt(filteredTasks) {
     if (task.milestone) {
       const milestoneColor = isClosed(task) ? '#10b981' : '#f59e0b';
       barWrapper.innerHTML = `
-        <div class="gantt-bar w-[22px] h-[22px] flex items-center justify-center ${isSelf ? 'animate-pulse' : ''}" onclick="handleTaskClickInGantt('${task.id}', event)" >
+        <div class="gantt-bar w-[22px] h-[22px] flex items-center justify-center ${isSelf ? 'animate-pulse' : ''}" onclick="onGanttBarTap('${task.id}', event)" >
           <div class="w-4 h-4 rotate-45 rounded-[3px] border-2 shadow" style="background:${milestoneColor}; border-color:${isDark ? '#fde68a' : '#92400e'};"></div>
         </div>
         ${connectBtn}
@@ -497,7 +497,7 @@ function renderGantt(filteredTasks) {
       <!-- The Main Time Bar -->
       <div class="gantt-bar h-8 rounded-lg border flex items-center px-2.5 overflow-hidden text-xs select-none relative ${barColor}"
            style="width: ${span.width}px;${color ? ` box-shadow: inset 3px 0 0 ${color};` : ''}"
-           onclick="handleTaskClickInGantt('${task.id}', event)"
+           onclick="onGanttBarTap('${task.id}', event)"
 >
         <div class="absolute left-0 top-0 bottom-0 ${progressFillColor} pointer-events-none transition-all" style="width: ${task.progress || 0}%;"></div>
         ${extensionOverlay}

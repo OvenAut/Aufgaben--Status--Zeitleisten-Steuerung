@@ -1,4 +1,4 @@
-// Handy-Ansicht (nur Android-App): Liste nach Fälligkeit, Fortschritt direkt antippen, Leiste unten, „Nur offene“
+// Aus der Handy-App: Liste nach Fälligkeit, Fortschritt direkt antippen, Leiste unten, „Nur offene“
 // Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
 const ONLY_OPEN_KEY = `${STORAGE_KEY}_nur_offene`;
@@ -13,12 +13,15 @@ let progressTaskId = null; // Aufgabe, deren Fortschrittsauswahl gerade offen is
 let showClosedInList = false;
 
 function initMobile() {
+  document.getElementById('listContent').addEventListener('click', onListClick);
+  initTaskInfo();
   if (!IS_MOBILE_APP) return;
   try { onlyOpen = localStorage.getItem(ONLY_OPEN_KEY) === 'true'; } catch (e) {}
   updateOnlyOpenButton();
-  document.getElementById('listContent').addEventListener('click', onListClick);
   window.addEventListener('resize', onMobileResize);
   initProjectSwitch();
+  // Menü als ganze Seite: raus aus der Kopfzeile, sonst bleibt es an deren Höhe gebunden
+  document.getElementById('taskModal').before(document.getElementById('dropdownMenu'));
 }
 
 // -------------------------------------------------------------
@@ -211,6 +214,90 @@ function listDueText(t, section, today = dayKey(new Date())) {
   return left === 1 ? 'morgen fällig' : `bis ${shortDate(t.endDate)}`;
 }
 
+// -------------------------------------------------------------
+// GANTT (Handy und PC): Symbole statt Statustext, Balken antippen zeigt die Angaben
+// -------------------------------------------------------------
+const STATUS_ICONS = {
+  'Offen': ['circle', 'text-slate-500 dark:text-slate-400'],
+  'In Arbeit': ['circle-play', 'text-main-600 dark:text-main-400'],
+  'Im Testen': ['flask-conical', 'text-violet-600 dark:text-violet-400'],
+  'Blockiert': ['ban', 'text-rose-600 dark:text-rose-400'],
+  'Erledigt': ['circle-check', 'text-emerald-600 dark:text-emerald-400'],
+  'Abgebrochen': ['x', 'text-slate-500 dark:text-slate-400']
+};
+
+function statusIcon(status, note = '') {
+  const [name, cls] = STATUS_ICONS[status] || STATUS_ICONS.Offen;
+  return `<span role="img" aria-label="${escapeHTML(status)}" title="${escapeHTML(note ? `${status}: ${note}` : status)}" class="gantt-status ${cls}">${icon(name)}</span>`;
+}
+
+// Angaben zur Aufgabe: am Handy ein Blatt von unten, am PC ein Fenster in der Mitte
+let taskInfoOpen = null; // öffnet die gezeigte Aufgabe im Editor
+
+function taskInfoHtml(t, today = dayKey(new Date())) {
+  const week = day => getWeekNumber(new Date(`${day}T12:00:00`));
+  const [from, to] = [week(t.startDate), week(t.endDate)];
+  const single = t.milestone || t.startDate === t.endDate;
+  const over = isClosed(t) ? 0 : getDaysOverOriginal(t, today);
+  const row = (label, value, cls = '') => value ? `<div><dt>${label}</dt><dd class="${cls}">${escapeHTML(value)}</dd></div>` : '';
+  return `
+    <h3 id="taskInfoTitle">${escapeHTML(t.title)}</h3>
+    <div class="task-info-status">${statusIcon(t.status)}<span>${escapeHTML(t.status)}</span><b>${t.progress || 0} %</b></div>
+    <div class="task-info-track"><span style="width:${t.progress || 0}%"></span></div>
+    <dl>
+      ${row(t.milestone ? 'Meilenstein' : 'Termin', single ? formatDate(t.endDate) : `${formatDate(t.startDate)} – ${formatDate(t.endDate)}`)}
+      ${row('Kalenderwoche', single || from === to ? `KW ${to}` : `KW ${from}–${to}`)}
+      ${row('Verzug', over ? `seit ${over} ${over === 1 ? 'Tag' : 'Tagen'} überfällig` : '', 'text-rose-600 dark:text-rose-400')}
+      ${row('Gruppe', t.group)}
+      ${row('Verantwortlich', t.owner)}
+      ${row('Nächster Schritt', isClosed(t) ? '' : t.nextAction)}
+    </dl>`;
+}
+
+function showTaskInfo(t, onOpen) {
+  taskInfoOpen = onOpen;
+  document.getElementById('taskInfoBody').innerHTML = taskInfoHtml(t);
+  document.getElementById('taskInfoBody').scrollTop = 0;
+  document.getElementById('taskInfoSheet').style.transform = '';
+  document.getElementById('taskInfoModal').classList.remove('hidden');
+}
+
+function closeTaskInfo() {
+  document.getElementById('taskInfoModal').classList.add('hidden');
+}
+
+function openTaskInfo() {
+  closeTaskInfo();
+  if (taskInfoOpen) taskInfoOpen();
+}
+
+// Am Griff nach unten ziehen schließt das Blatt
+function initTaskInfo() {
+  const sheet = document.getElementById('taskInfoSheet');
+  const handle = document.getElementById('taskInfoHandle');
+  let startY = null;
+  const moved = e => Math.max(0, e.clientY - startY);
+  handle.addEventListener('pointerdown', e => { startY = e.clientY; handle.setPointerCapture(e.pointerId); });
+  handle.addEventListener('pointermove', e => { if (startY !== null) sheet.style.transform = `translateY(${moved(e)}px)`; });
+  const end = e => {
+    if (startY === null) return;
+    const close = e.type === 'pointerup' && moved(e) > 60;
+    startY = null;
+    sheet.style.transform = '';
+    if (close) closeTaskInfo();
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
+// Balken im Gantt; Name und linke Spalte öffnen weiter den Editor
+function onGanttBarTap(id, e) {
+  if (linkingPredecessorId) { handleTaskClickInGantt(id, e); return; }
+  e.stopPropagation();
+  const task = getTask(id);
+  if (task) showTaskInfo(task, () => editTask(id));
+}
+
 function renderList(filteredTasks) {
   const today = dayKey(new Date());
   const sections = buildListSections(filteredTasks, today);
@@ -250,7 +337,7 @@ function renderListTask(t, section, today) {
       <div class="flex items-stretch">
         <button type="button" data-open-task class="flex-1 min-w-0 text-left py-2.5 pl-3 pr-2">
           <span class="list-title ${isClosed(t) ? 'opacity-60' : ''} ${t.status === 'Abgebrochen' ? 'line-through' : ''}">${t.milestone ? '<span class="inline-block w-2 h-2 rotate-45 bg-amber-500 mr-1.5 align-middle"></span>' : ''}${escapeHTML(t.title)}${conflict ? ` ${icon('triangle-alert', 'text-rose-500 text-xs')}` : waiting ? ` ${icon('hourglass', 'text-indigo-500 dark:text-indigo-400 text-xs')}` : ''}</span>
-          <span class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400 min-w-0 overflow-hidden whitespace-nowrap">${meta}</span>
+          <span class="flex flex-wrap items-center gap-x-1.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">${meta}</span>
         </button>
         <button type="button" data-open-progress aria-expanded="${open}" aria-label="Fortschritt ${progress} %, ändern" class="list-progress">
           <span>${progress}%</span>

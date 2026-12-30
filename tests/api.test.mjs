@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'board-'));
-const port = 3900 + Math.floor(Math.random() * 500);
+const port = 4200 + Math.floor(Math.random() * 300); // ohne die Ports, die fetch sperrt
 let host;
 
 const call = async (method, url, body) => {

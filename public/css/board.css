@@ -222,6 +222,12 @@ body.is-linking-dependency .gantt-left-row.invalid-target {
 .gantt-day-narrow > span {
   margin-left: 4px;
 }
+/* Monatsnamen und KW ragen über mehrere Tage: über den Hintergründen der Nachbartage zeichnen */
+.gantt-day-narrow > span,
+.gantt-week-label {
+  position: relative;
+  z-index: 1;
+}
 
 /* Balken ziehen */
 .gantt-bar {
@@ -341,7 +347,7 @@ html:not(.mobile-app) .mobile-only {
 /* Android-App: eine Kopfzeile, Ansichten und „Neue Aufgabe“ in der Leiste unten */
 .mobile-app header {
   position: relative;
-  padding: 6px 10px 6px 14px;
+  padding: 2px 4px 2px 14px;
 }
 .mobile-app header > div {
   flex-wrap: nowrap;
@@ -352,7 +358,7 @@ html:not(.mobile-app) .mobile-only {
   min-width: 0;
 }
 .mobile-app header > div > div:first-child > :first-child,
-.mobile-app #headerControls > :has(#btnViewGantt),
+.mobile-app #viewSwitch,
 .mobile-app #btnNewTask,
 .mobile-app #quickAddButton > span:not(#quickInboxBadge) {
   display: none;
@@ -362,15 +368,21 @@ html:not(.mobile-app) .mobile-only {
 }
 .mobile-app #headerControls {
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: 0;
 }
 .mobile-app #headerControls button:is(#btnUndo, #btnRedo, #btnSync, #quickAddButton, #menuButton) {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   align-items: center;
   justify-content: center;
   font-size: 16px;
+}
+/* sichtbar 40, tippbar 48 */
+.mobile-app #headerControls #quickAddButton {
+  border: 4px solid transparent;
+  border-radius: 16px;
+  background-clip: padding-box;
 }
 .mobile-app #headerControls > * > button > .icon,
 .mobile-app #btnSyncIcon {
@@ -404,6 +416,118 @@ html:not(.mobile-app) .mobile-only {
   display: none;
 }
 
+/* Menü am Handy: ganze, scrollbare Seite (initMobile in mobile.js) */
+.menu-page-head {
+  display: none;
+}
+.mobile-app #dropdownMenu {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0 0 24px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 16px;
+  line-height: 1.35;
+  overscroll-behavior: contain;
+}
+.mobile-app .menu-page-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #fff;
+  border-bottom: 1px solid rgb(var(--slate-200));
+}
+.mobile-app.dark .menu-page-head {
+  background: rgb(var(--slate-900));
+  border-color: rgb(var(--slate-800));
+}
+.menu-page-head button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+.menu-page-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.mobile-app #dropdownWorkspaceTitle {
+  display: none;
+}
+.mobile-app #dropdownMenu > :is(button, label):not(.desktop-only, .hidden),
+.mobile-app #projectMenu > button,
+.mobile-app #projectMenuList > a {
+  display: flex;
+  min-height: 56px;
+  padding: 8px 16px;
+  gap: 16px;
+}
+.mobile-app #dropdownMenu :is(button, label, a):active {
+  background: rgb(var(--slate-500) / 0.18);
+}
+.mobile-app #dropdownMenu :is(button, label, a) > .icon.w-4 {
+  flex: none;
+  width: 24px;
+  font-size: 22px;
+}
+.mobile-app #projectMenu > div:first-child {
+  padding: 16px 16px 4px;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgb(var(--slate-500));
+}
+.mobile-app.dark #projectMenu > div:first-child {
+  color: rgb(var(--slate-400));
+}
+.mobile-app #projectMenuList {
+  max-height: none;
+}
+.mobile-app #projectMenuList > a > span:last-of-type {
+  display: block;
+  font-size: 14px;
+}
+.mobile-app #projectMenuList [data-delete-project] {
+  display: none;
+}
+.mobile-app #appVersion {
+  padding: 12px 16px;
+  font-size: 14px;
+}
+/* Trennlinien, zwischen denen am Handy nichts steht */
+.mobile-app #dropdownMenu > .h-px:is(:has(+ .desktop-only + .h-px), :has(+ .desktop-only + .desktop-only + .h-px)) {
+  display: none;
+}
+.mobile-app #dropdownMenu > label:has(#autoExtendToggle) {
+  padding-left: 56px;
+}
+/* Ein/Aus als Schalter, rechts */
+#autoExtendToggle {
+  appearance: none;
+  order: 2;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin-left: auto;
+  border: 2px solid rgb(var(--slate-500));
+  border-radius: 16px;
+  background: radial-gradient(circle at 14px 50%, rgb(var(--slate-500)) 8px, transparent 8.5px);
+}
+#autoExtendToggle:checked {
+  border-color: rgb(var(--main-600));
+  background: radial-gradient(circle at 34px 50%, #fff 11px, transparent 11.5px) rgb(var(--main-600));
+}
+
 /* hohe Dialoge: von oben beginnen, sonst sind Titel und Schließen-Knopf nicht erreichbar */
 .mobile-app [id$="Modal"],
 #taskModal {
@@ -413,6 +537,205 @@ html:not(.mobile-app) .mobile-only {
 #taskModal > div {
   margin-top: auto;
   margin-bottom: auto;
+}
+
+/* PC im gleichen Stil wie die Handy-App */
+#viewSwitch {
+  display: flex;
+  padding: 3px;
+  border-radius: 22px;
+}
+#viewSwitch button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(var(--slate-600));
+}
+#viewSwitch button.hidden {
+  display: none;
+}
+#viewSwitch button:hover {
+  background: rgb(var(--slate-500) / 0.14);
+}
+#viewSwitch .icon {
+  font-size: 16px;
+}
+#viewSwitch [aria-current="page"] {
+  background: rgb(var(--main-600) / 0.18);
+  color: rgb(var(--main-700));
+  font-weight: 600;
+}
+#viewSwitch [aria-current="page"] .icon {
+  stroke-width: 2.5;
+}
+.dark #viewSwitch button {
+  color: rgb(var(--slate-300));
+}
+.dark #viewSwitch [aria-current="page"] {
+  background: rgb(var(--main-500) / 0.35);
+  color: rgb(var(--main-300));
+}
+/* schmaleres Fenster: Kopfzeile bleibt einzeilig */
+@media (max-width: 1479px) {
+  .wide-only {
+    display: none;
+  }
+  #viewSwitch button {
+    padding: 0 10px;
+  }
+}
+html:not(.mobile-app) #dropdownMenu {
+  width: 320px;
+  padding: 8px 0;
+  border-radius: 16px;
+  font-size: 14px;
+}
+html:not(.mobile-app) #dropdownMenu > :is(button, label),
+html:not(.mobile-app) #projectMenu > button,
+html:not(.mobile-app) #projectMenuList > a {
+  min-height: 40px;
+  padding: 6px 16px;
+  gap: 14px;
+}
+html:not(.mobile-app) #dropdownMenu :is(button, label, a) > .icon.w-4 {
+  flex: none;
+  width: 20px;
+  font-size: 18px;
+}
+html:not(.mobile-app) #projectMenuList {
+  max-height: 240px;
+}
+html:not(.mobile-app) #dropdownWorkspaceTitle {
+  display: none;
+}
+html:not(.mobile-app) #projectMenu > div:first-child {
+  padding: 6px 16px 4px;
+  font-size: 13px;
+  text-transform: none;
+  color: rgb(var(--slate-500));
+}
+html:not(.mobile-app).dark #projectMenu > div:first-child {
+  color: rgb(var(--slate-400));
+}
+html:not(.mobile-app) #listContent {
+  max-width: 900px;
+  margin: 0 auto;
+}
+html:not(.mobile-app) #taskInfoModal,
+html:not(.mobile-app) #discardModal {
+  align-items: center;
+  justify-content: center;
+}
+html:not(.mobile-app) #taskInfoSheet {
+  max-width: 440px;
+  padding-top: 24px;
+  border-radius: 28px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.4);
+}
+html:not(.mobile-app) #taskInfoHandle {
+  display: none;
+}
+
+/* Blatt von unten: Angaben zur Aufgabe */
+.mobile-app #taskInfoModal {
+  align-items: flex-end;
+}
+#taskInfoSheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  max-height: 85%;
+  border-radius: 28px 28px 0 0;
+}
+.mobile-app #taskInfoModal > #taskInfoSheet {
+  margin: 0 auto;
+}
+#taskInfoHandle {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  touch-action: none;
+}
+#taskInfoHandle span {
+  width: 32px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--slate-500));
+}
+#taskInfoBody {
+  min-height: 0;
+  padding: 0 24px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+#taskInfoBody h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.task-info-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.task-info-status b {
+  margin-left: auto;
+}
+.task-info-track {
+  height: 6px;
+  margin: 8px 0 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgb(var(--slate-500) / 0.3);
+}
+.task-info-track span {
+  display: block;
+  height: 100%;
+  background: rgb(var(--main-500));
+}
+/* Bezeichnung links, Wert rechts; was nicht nebeneinander passt, rutscht darunter */
+#taskInfoBody dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 5px 0;
+}
+#taskInfoBody dt {
+  color: rgb(var(--slate-500));
+}
+.dark #taskInfoBody dt {
+  color: rgb(var(--slate-400));
+}
+#taskInfoBody dd {
+  overflow-wrap: anywhere;
+}
+.sheet-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+}
+#taskInfoSheet .sheet-actions {
+  padding: 16px 24px;
+}
+.sheet-actions button {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 /* Anhänge */
@@ -584,11 +907,9 @@ html:not(.mobile-app) .mobile-only {
 }
 .mobile-app #overviewSummary {
   flex: 1 1 0;
-  flex-wrap: nowrap;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
   column-gap: 6px;
+  row-gap: 0;
 }
 .mobile-app #overviewActiveFilters {
   flex-basis: 100%;
@@ -636,7 +957,7 @@ html:not(.mobile-app) .mobile-only {
 }
 #mobileNav button {
   flex: 1 1 0;
-  height: 56px;
+  height: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -648,6 +969,19 @@ html:not(.mobile-app) .mobile-only {
 }
 #mobileNav button .icon {
   font-size: 20px;
+}
+/* Fläche hinter dem Symbol der offenen Ansicht */
+#mobileNav [data-nav-view] .icon {
+  box-sizing: content-box;
+  padding: 4px 16px;
+  border-radius: 14px;
+}
+#mobileNav [aria-current="page"] .icon {
+  stroke-width: 2.5;
+  background: rgb(var(--main-600) / 0.18);
+}
+.dark #mobileNav [aria-current="page"] .icon {
+  background: rgb(var(--main-500) / 0.35);
 }
 .dark #mobileNav button {
   color: rgb(var(--slate-400));
@@ -669,14 +1003,14 @@ html:not(.mobile-app) .mobile-only {
 .mobile-app #toast {
   left: 12px;
   right: 12px;
-  bottom: 68px;
+  bottom: 76px;
   max-width: none;
 }
 
 /* Gantt am Handy: Stand links, Name über dem Balken */
 .mobile-app #ganttLabelScroll,
 .mobile-app #projectsLabelScroll {
-  width: 68px;
+  width: calc(58px * var(--text-scale, 1));
 }
 .mobile-app #ganttLabelScroll > div:first-child,
 .mobile-app #projectsLabelScroll > div:first-child {
@@ -702,14 +1036,58 @@ html:not(.mobile-app) .mobile-only {
   min-width: 0;
   gap: 6px;
 }
+.mobile-app [data-zoom-preset] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
 .mobile-app #ganttView > div:first-child button,
 .mobile-app #projectsView > div:first-child button {
-  min-height: 32px;
+  min-height: 40px;
   margin-left: 0;
+}
+/* tippbar 48 hoch, ohne die Leiste höher zu machen */
+.mobile-app :is(#ganttView, #projectsView) > div:first-child button,
+.mobile-app #btnOnlyOpen,
+.mobile-app #btnOverviewExpand {
+  position: relative;
+}
+.mobile-app :is(#ganttView, #projectsView) > div:first-child button::after,
+.mobile-app #btnOnlyOpen::after,
+.mobile-app #btnOverviewExpand::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 48px;
+  transform: translateY(-50%);
+}
+/* Kopf und Zeilen wachsen mit der Schrift (measureTextScale in core.js) */
+.mobile-app :is(#ganttLabelScroll, #projectsLabelScroll) > div:first-child,
+.mobile-app :is(#ganttHeaderRow, #projectsHeaderRow) {
+  height: calc(28px + var(--name-h, 20px));
+}
+.mobile-app .gantt-row-compact {
+  height: calc(28px + var(--name-h, 20px));
+}
+.mobile-app :is(.gantt-group-left, .gantt-group-row) {
+  height: calc(20px + var(--name-h, 20px));
+}
+/* Tage im Kopf: nur so groß, dass die Zahlen nebeneinander Platz haben */
+.mobile-app :is(#ganttHeaderRow, #projectsHeaderRow) span {
+  font-size: calc(9px * min(1.3, var(--text-scale, 1)) / var(--text-scale, 1));
+}
+.gantt-status {
+  display: flex;
+  flex: none;
+  font-size: 14px;
+}
+.mobile-app #toastMessage {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .gantt-name-line {
   display: flex;
-  height: 20px;
+  height: var(--name-h, 20px);
   padding-top: 4px;
   pointer-events: none;
 }
@@ -727,7 +1105,7 @@ html:not(.mobile-app) .mobile-only {
   gap: 5px;
   max-width: calc(var(--gantt-view, 300px) - 12px);
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.35;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -748,7 +1126,7 @@ html:not(.mobile-app) .mobile-only {
   color: rgb(var(--slate-400));
 }
 .mobile-app .gantt-bar-wrapper {
-  top: 21px;
+  top: calc(var(--name-h, 20px) + 1px);
   height: 22px;
 }
 .mobile-app .gantt-bar-wrapper > .gantt-bar.h-8 {
@@ -756,7 +1134,7 @@ html:not(.mobile-app) .mobile-only {
   border-radius: 6px;
 }
 .gantt-week-label {
-  height: 14px;
+  height: calc(14px * min(1.3, var(--text-scale, 1)));
   align-self: flex-start;
   margin-left: 4px;
   font-size: 9px;
@@ -885,6 +1263,9 @@ html:not(.mobile-app) .mobile-only {
   #mobileNav #navNewTask {
     height: 36px;
   }
+  #mobileNav [data-nav-view] .icon {
+    padding: 4px 12px;
+  }
 }
 
 /* Gantt im Querformat: ganze Seite (updateGanttFull in mobile.js) */
@@ -948,10 +1329,10 @@ html:not(.mobile-app) .mobile-only {
 .mobile-app .projects-task .gantt-bar-wrapper {
   cursor: pointer;
 }
-.gantt-name-meta.projects-late {
+.projects-late:is(.gantt-name-meta, .projects-chip) {
   color: #e11d48;
   font-weight: 600;
 }
-.dark .gantt-name-meta.projects-late {
+.dark .projects-late:is(.gantt-name-meta, .projects-chip) {
   color: #fb7185;
 }

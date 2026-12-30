@@ -23,7 +23,7 @@ const manifest = (version, { key = own.privateKey, data = program, file = 'neu.b
 };
 
 class Host {
-  constructor(name, extra = []) { this.data = path.join(temp, name); this.port = 6100 + Math.floor(Math.random() * 1500); this.extra = extra; }
+  constructor(name, extra = []) { this.data = path.join(temp, name); this.port = 6700 + Math.floor(Math.random() * 900); this.extra = extra; }
   async start() {
     fs.mkdirSync(this.data, { recursive: true });
     this.proc = spawn('dotnet', [path.join(root, 'desktop/DevHost/bin/Debug/net11.0/DevHost.dll'), '--port', String(this.port), '--data', this.data,

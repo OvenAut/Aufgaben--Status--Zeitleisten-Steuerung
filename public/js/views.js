@@ -1,52 +1,19 @@
 // Ansichten: Umschalten, Kanban, Tabelle, Render-Einstieg
 // Teil des Projekt-Status-Boards – klassisches Script (kein ES-Modul).
 
-// View Switching (Gantt 2D, Kanban, Table; Liste nur in der Android-App)
+// View Switching (Gantt 2D, Kanban, Table, Liste)
 function switchView(view) {
   const before = currentView;
   currentView = view;
   showProjectsMode(view === 'projects', before);
   updateGanttFull();
-  const ganttView = document.getElementById('ganttView');
-  const kanbanView = document.getElementById('kanbanView');
-  const tableView = document.getElementById('tableView');
-
-  const btnGantt = document.getElementById('btnViewGantt');
-  const btnKanban = document.getElementById('btnViewKanban');
-  const btnTable = document.getElementById('btnViewTable');
-  const projectsView = document.getElementById('projectsView');
-  const btnProjects = document.getElementById('btnViewProjects');
-
-  const listView = document.getElementById('listView');
   document.querySelectorAll('[data-nav-view]').forEach(b => {
     if (b.dataset.navView === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-
-  const views = [ganttView, kanbanView, tableView, listView, projectsView].filter(Boolean);
-  const buttons = [btnGantt, btnKanban, btnTable, btnProjects].filter(Boolean);
-
-  views.forEach(v => v.classList.add('hidden'));
-  buttons.forEach(b => {
-    b.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200';
-  });
-
-  if (view === 'gantt' && ganttView && btnGantt) {
-    ganttView.classList.remove('hidden');
-    btnGantt.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
-  } else if (view === 'list' && listView) {
-    listView.classList.remove('hidden');
-  } else if (view === 'kanban' && kanbanView && btnKanban) {
-    kanbanView.classList.remove('hidden');
-    kanbanView.classList.add('grid');
-    btnKanban.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
-  } else if (view === 'table' && tableView && btnTable) {
-    tableView.classList.remove('hidden');
-    btnTable.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
-  } else if (view === 'projects') {
-    projectsView.classList.remove('hidden');
-    btnProjects.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all bg-main-600 text-white shadow-sm';
-    openProjects();
-  }
+  ['list', 'gantt', 'kanban', 'table', 'projects'].forEach(name =>
+    document.getElementById(`${name}View`).classList.toggle('hidden', name !== view));
+  document.getElementById('kanbanView').classList.toggle('grid', view === 'kanban');
+  if (view === 'projects') openProjects();
   render();
   // ohne Animation: ein Neuzeichnen gleich nach dem Start (Abgleich, Verlängerung) bräche sie ab
   if (view === 'gantt') scrollGanttToToday(false);

@@ -233,12 +233,31 @@ let sortColumn = null;
 let sortAsc = true;
 let draggedTaskId = null;
 let draggedLeftTaskId = null;
+
+// Vergrößerung der Schrift am Handy (Schriftgröße von Android, gesetzt in MainActivity.cs); am PC immer 1.
+// CSS rechnet mit --text-scale und --name-h, damit Zeilen und Spalten mitwachsen.
+let textScale = 1;
+let nameLineH = 20; // Handy: Zeile mit dem Namen über dem Balken
+function measureTextScale() {
+  if (!IS_MOBILE_APP) return;
+  const probe = document.createElement('span');
+  probe.style.fontSize = '100px';
+  document.documentElement.appendChild(probe);
+  textScale = Math.max(1, parseFloat(getComputedStyle(probe).fontSize) / 100 || 1);
+  probe.remove();
+  nameLineH = Math.round(20 * textScale);
+  document.documentElement.style.setProperty('--text-scale', textScale);
+  document.documentElement.style.setProperty('--name-h', `${nameLineH}px`);
+}
+measureTextScale();
+window.addEventListener('boardfont', () => { measureTextScale(); render(); });
+
 // Zoom = Pixel pro Tag (stufenlos). Klein = mehr Zeitraum sichtbar, groß = mehr Details.
-// Am Handy richten sich die Stufen nach der Breite: 7 Tage, 2½ Wochen, 6 Wochen, 1 Quartal, 1 Jahr auf einmal.
-const PHONE_TIMELINE_PX = IS_MOBILE_APP ? Math.max(200, Math.min(screen.width, screen.height) - 86) : 0;
+// Am Handy richten sich die Stufen nach der Breite: 7 Tage, 2½ Wochen, 6 Wochen, 1 Jahr auf einmal.
+const PHONE_TIMELINE_PX = IS_MOBILE_APP ? Math.max(200, Math.min(screen.width, screen.height) - 18 - 58 * textScale) : 0;
 const ZOOM_PRESETS = IS_MOBILE_APP
-  ? { day: PHONE_TIMELINE_PX / 7, week: PHONE_TIMELINE_PX / 17, month: PHONE_TIMELINE_PX / 45, quarter: PHONE_TIMELINE_PX / 100, year: PHONE_TIMELINE_PX / 365 }
-  : { day: 64, week: 42, month: 20, quarter: 9, year: 3 };
+  ? { day: PHONE_TIMELINE_PX / 7, week: PHONE_TIMELINE_PX / 17, month: PHONE_TIMELINE_PX / 45, year: PHONE_TIMELINE_PX / 365 }
+  : { day: 64, week: 42, month: 20, year: 3 };
 const ZOOM_MIN = IS_MOBILE_APP ? 0.5 : 2;
 const ZOOM_MAX = 140;
 const ZOOM_KEY = `${STORAGE_KEY}_zoom${IS_MOBILE_APP ? '_handy' : ''}`;
@@ -311,8 +330,8 @@ let collapsedGroups = new Set();
 let openedDoneGroups = new Set(); // von Hand aufgeklappte fertige Gruppen im Gantt, gilt bis zum Neustart
 
 // Gantt Layout
-const ROW_H = IS_MOBILE_APP ? 48 : 56;
-const GROUP_H = 40;
+const rowHeight = () => (IS_MOBILE_APP ? 28 + nameLineH : 56);
+const groupRowHeight = () => (IS_MOBILE_APP ? 20 + nameLineH : 40);
 
 // Interactive Dependency Linking State (2D)
 let linkingPredecessorId = null;

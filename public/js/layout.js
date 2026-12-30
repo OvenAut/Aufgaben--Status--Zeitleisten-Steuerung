@@ -104,6 +104,7 @@ function initLayout() {
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeTaskInfo(); closeDiscardModal(); }
     if (e.key === 'Escape' && isQuickAddOpen()) {
       toggleQuickAdd(false);
       return;

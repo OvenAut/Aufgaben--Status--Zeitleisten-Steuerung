@@ -52,7 +52,7 @@ public class MainActivity : Activity
         settings.DomStorageEnabled = true;
         settings.AllowFileAccess = false;
         settings.AllowContentAccess = true; // nur für die Dateiauswahl beim Import
-        settings.TextZoom = 100;
+        ApplyFontScale(Resources!.Configuration!);
         _web.AddJavascriptInterface(new Bridge(this), "BoardAndroid");
         _web.SetWebViewClient(new Client(this));
         _web.SetWebChromeClient(new Chrome(this));
@@ -82,6 +82,18 @@ public class MainActivity : Activity
         Backend.Instance.Updates.Found += OnUpdateFound;
         HandleSignInReturn(Intent);
         _web.LoadUrl(Origin);
+    }
+
+    // Die Schrift ist für den PC-Bildschirm bemessen, am Handy daher 25 % größer. Dazu kommt die Schriftgröße aus den
+    // Android-Einstellungen, zusammen höchstens das Doppelte; die Anzeigegröße (Pixeldichte) berücksichtigt die WebView von selbst
+    private void ApplyFontScale(Configuration config) => _web.Settings.TextZoom = (int)Math.Min(200, Math.Round(125 * config.FontScale));
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        var before = _web.Settings.TextZoom;
+        ApplyFontScale(newConfig);
+        if (_web.Settings.TextZoom != before) Reply(new JsonObject { ["type"] = "font" }); // Zeilenhöhen anpassen
     }
 
     protected override void OnDestroy()

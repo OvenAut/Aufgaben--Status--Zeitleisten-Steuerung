@@ -4,8 +4,8 @@
 const PROJECTS_ZOOM_KEY = `project_board_projects_zoom${IS_MOBILE_APP ? '_handy' : ''}`;
 const PROJECTS_EXPANDED_KEY = 'project_board_projects_expanded';
 const OPEN_TASK_KEY = 'project_board_open_task'; // Aufgabe, die nach dem Projektwechsel aufgehen soll
-const PROJECT_ROW_H = 56;
-const PROJECT_TASK_H = IS_MOBILE_APP ? 48 : 40;
+const projectRowHeight = () => (IS_MOBILE_APP ? 36 + nameLineH : 56);
+const projectTaskHeight = () => (IS_MOBILE_APP ? rowHeight() : 40);
 // Was heute wichtig ist: Hinweise in den Zeilen und Filter in der Leiste
 const PROJECT_FLAGS = [
   { key: 'overdue', label: 'überfällig', icon: 'clock-alert', cls: 'text-rose-600 dark:text-rose-400', match: (t, today) => getDaysOverOriginal(t, today) > 0 },
@@ -194,10 +194,10 @@ function renderProjects() {
     const span = p.start && p.end ? spanPx(p.start, p.end) : null;
     const bar = !span ? '' : `
       <div class="absolute rounded-md overflow-hidden" title="${name}: ${formatDate(p.start)} – ${formatDate(p.end)}, ${p.progress} %, ${p.closedCount} von ${p.count} abgeschlossen"
-           style="left:${span.left}px; width:${span.width}px; top:${compact ? 30 : 17}px; height:${compact ? 16 : 22}px; background:${color}33; border:1px solid ${color};">
+           style="left:${span.left}px; width:${span.width}px; top:${compact ? nameLineH + 10 : 17}px; height:${compact ? 16 : 22}px; background:${color}33; border:1px solid ${color};">
         <div class="h-full" style="width:${p.progress}%; background:${color}; opacity:0.85;"></div>
       </div>`;
-    addRow(PROJECT_ROW_H, 'bg-slate-50 dark:bg-slate-900/40',
+    addRow(projectRowHeight(), 'bg-slate-50 dark:bg-slate-900/40',
       compact ? `${chevron}${pct}` : `
         <div class="flex items-center gap-1.5 min-w-0">${chevron}
           <div class="min-w-0">
@@ -216,8 +216,10 @@ function renderProjects() {
       if (section.key === 'closed') {
         const n = section.tasks.length;
         const text = `${n} ${n === 1 ? 'abgeschlossene Aufgabe' : 'abgeschlossene Aufgaben'} ${showClosed ? 'ausblenden' : 'anzeigen'}`;
-        const button = `<button type="button" class="gantt-name-meta underline">${text}</button>`;
-        addRow(32, '', compact ? '' : `<span class="pl-6">${button}</span>`, compact ? `<div class="gantt-name" style="display:inline-flex; margin-top:7px">${button}</div>` : '', { project: p.name, closed: '1' });
+        const button = compact
+          ? `<button type="button" class="gantt-name-meta flex items-center gap-1.5" aria-label="${text}">${icon('circle-check', 'text-emerald-600 dark:text-emerald-400')}${n}${icon(showClosed ? 'chevron-up' : 'chevron-down')}</button>`
+          : `<button type="button" class="gantt-name-meta underline">${text}</button>`;
+        addRow(compact ? 12 + nameLineH : 32, '', compact ? '' : `<span class="pl-6">${button}</span>`, compact ? `<div class="gantt-name" style="display:inline-flex; margin-top:7px">${button}</div>` : '', { project: p.name, closed: '1' });
         if (!showClosed) return;
       }
       section.tasks.forEach(t => renderProjectTask(p, t, section.key));
@@ -238,14 +240,15 @@ function renderProjects() {
           ${compact || !wide ? '' : `<span class="relative z-10 truncate">${title}</span>`}
         </div>`;
     const beside = !compact && (t.milestone || !wide) ? `<span class="ml-1.5 text-[11px] whitespace-nowrap text-slate-700 dark:text-slate-300">${title}</span>` : '';
-    addRow(PROJECT_TASK_H, 'projects-task hover:bg-slate-100/70 dark:hover:bg-slate-800/40',
-      compact ? `<span class="ml-auto text-[11px] font-mono text-slate-600 dark:text-slate-400">${t.progress || 0}%</span>` : `
-        <button type="button" class="pl-6 min-w-0 text-left" title="${title} – Projekt öffnen und Aufgabe zeigen">
+    addRow(projectTaskHeight(), 'projects-task hover:bg-slate-100/70 dark:hover:bg-slate-800/40',
+      compact ? `${statusIcon(t.status)}<span class="text-[11px] font-mono text-slate-600 dark:text-slate-400">${t.progress || 0}%</span>` : `
+        <span class="pl-6 flex-shrink-0">${statusIcon(t.status)}</span>
+        <button type="button" class="flex-1 min-w-0 text-left" title="${title} – Projekt öffnen und Aufgabe zeigen">
           <span class="block truncate font-medium text-slate-800 dark:text-slate-200 ${isClosed(t) ? 'opacity-70' : ''}">${title}</span>
-          <span class="block truncate text-[10px] ${dueCls}">${due} · ${escapeHTML(t.status)}</span>
+          <span class="block truncate text-[10px] ${dueCls}">${due}</span>
         </button>
         <span class="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex-shrink-0">${t.progress || 0}%</span>`,
-      `${compact ? nameLine(span.left, `<b>${title}</b><span class="gantt-name-meta ${section === 'overdue' ? 'projects-late' : ''}">${due}</span>`) : ''}
+      `${compact ? nameLine(span.left, `<b>${title}</b>${section === 'overdue' ? `<span class="projects-chip projects-late" aria-label="${due}">${icon('clock-alert')}${getDaysOverOriginal(t, today) || ''}</span>` : ''}`) : ''}
        <div class="gantt-bar-wrapper" style="left:${span.left}px;${compact ? '' : ' top:2px;'}">${bar}${beside}</div>`,
       { project: p.name, task: t.id });
   }
@@ -284,7 +287,11 @@ function onProjectsClick(e) {
   const row = e.target.closest('[data-project]');
   if (!row) return;
   const { project, task, closed } = row.dataset;
-  if (task) openProjectTask(project, task);
+  if (task && e.target.closest('.gantt-bar-wrapper')) {
+    const p = getAllProjects().find(x => x.name === project);
+    const t = p && p.tasks.find(x => x.id === task);
+    if (t) showTaskInfo(t, () => openProjectTask(project, task));
+  } else if (task) openProjectTask(project, task);
   else if (e.target.closest('[data-open-project]')) openProject(project);
   else if (closed) toggleInSet(projectsClosedShown, project);
   else if (!projectsFilter) {

@@ -60,6 +60,9 @@ function refreshTaskFormTexts() {
   }
   const start = value('taskStartDate');
   const end = value('taskEndDate');
+  const week = day => day ? `KW ${getWeekNumber(new Date(`${day}T12:00:00`))}` : '';
+  document.getElementById('taskStartWeek').textContent = week(start);
+  document.getElementById('taskEndWeek').textContent = week(end);
   const range = document.getElementById('taskMilestone').checked || start === end
     ? (end && formatDate(end))
     : (start && end && `${formatDate(start)} – ${formatDate(end)}`);
@@ -95,6 +98,7 @@ function openTaskModal(isEdit = false) {
   if (!isEdit) {
     modal.scrollTop = 0;
     document.getElementById('taskTitle').focus(); // öffnet am Handy auch die Tastatur
+    taskFormBefore = taskFormState();
   }
 }
 
@@ -103,6 +107,30 @@ function openNativeDatePicker(input) {
   try {
     if (typeof input.showPicker === 'function') input.showPicker();
   } catch (e) { /* z. B. bereits offen – Browser übernimmt */ }
+}
+
+// Zurück am Handy (assets/bridge.js) und „Abbrechen“ am PC: Geändertes nicht ohne Rückfrage verwerfen
+let taskFormBefore = '';
+
+function taskFormState() {
+  const fields = [...document.getElementById('taskForm').querySelectorAll('input[id], textarea[id], select[id]')]
+    .filter(el => el.type !== 'file')
+    .map(el => el.type === 'checkbox' ? el.checked : el.value);
+  return JSON.stringify([fields, formAttachments.items.map(a => a.file), formAttachments.busy > 0]);
+}
+
+function leaveTaskModal() {
+  if (taskFormState() === taskFormBefore) closeTaskModal();
+  else document.getElementById('discardModal').classList.remove('hidden');
+}
+
+function closeDiscardModal() {
+  document.getElementById('discardModal').classList.add('hidden');
+}
+
+function discardTaskForm() {
+  closeDiscardModal();
+  closeTaskModal();
 }
 
 function closeTaskModal() {
@@ -136,6 +164,7 @@ function editTask(id) {
   resetFormAttachments(task);
   document.getElementById('taskModal').classList.remove('hidden');
   document.getElementById('taskModal').scrollTop = 0;
+  taskFormBefore = taskFormState();
 }
 
 function deleteTask(id) {
@@ -243,6 +272,7 @@ function handleTaskSubmit(e) {
 function toggleMenu() {
   const menu = document.getElementById('dropdownMenu');
   menu.classList.toggle('hidden');
+  menu.scrollTop = 0;
 }
 
 window.onclick = function(event) {
